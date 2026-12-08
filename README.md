@@ -2,7 +2,7 @@
 
 This repository contains focused, on-demand skills for Antigravity engineering workflows.
 
-Current release: [v0.5.0](https://github.com/liushikuan63/Antigravity-Optimization/releases/tag/v0.5.0) · [ZIP](https://github.com/liushikuan63/Antigravity-Optimization/releases/download/v0.5.0/antigravity-optimization-skills-v0.5.0.zip)
+Current release: [v0.5.1](https://github.com/liushikuan63/Antigravity-Optimization/releases/tag/v0.5.1) · [ZIP](https://github.com/liushikuan63/Antigravity-Optimization/releases/download/v0.5.1/antigravity-optimization-skills-v0.5.1.zip)
 
 | Skill | Use it when |
 | --- | --- |
@@ -14,7 +14,7 @@ Current release: [v0.5.0](https://github.com/liushikuan63/Antigravity-Optimizati
 
 ## Install
 
-Copy each skill directory you want to use into Antigravity's global skills directory at `~/.gemini/config/skills/`, preserving its folder name. Antigravity discovers global skills from that location and loads their full instructions on demand. For customization discovery, precedence, or plugin management, use Antigravity's built-in `agy-customizations` and `plugin` skills.
+Copy each skill directory you want to use into Antigravity's global skills directory at `~/.gemini/antigravity/skills/`, preserving its folder name. Antigravity discovers global skills from that location and loads their full instructions on demand. For customization discovery, precedence, or plugin management, use Antigravity's built-in `agy-customizations` and `plugin` skills.
 
 ## Scope
 
