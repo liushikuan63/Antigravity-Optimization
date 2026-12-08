@@ -1,11 +1,12 @@
 ---
 name: antigravity-bug-fix
 description: >-
-  Reproduce, diagnose, and fix a software bug using root-cause evidence and
-  behavior-level regression checks. Use when the user reports incorrect or
-  failing existing behavior and requests a repair. Use the implementation
-  workflow for new behavior, read-only review guidance for code review, and
-  antigravity-delivery-evidence to audit completed delivery claims.
+  Reproduce, diagnose, and fix a functional defect using root-cause evidence
+  and behavior-level regression checks. Use when the user reports incorrect
+  functional behavior in existing software and requests a repair. For a
+  performance issue or requested optimization, use antigravity-performance-evidence.
+  Use the implementation workflow for new behavior, read-only review guidance
+  for code review, and antigravity-delivery-evidence to audit delivery claims.
 ---
 
 # Bug Fix Workflow
