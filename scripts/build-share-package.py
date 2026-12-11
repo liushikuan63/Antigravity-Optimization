@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Build a deterministic, hash-manifested Antigravity skills candidate ZIP."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+
+VERSION = "v0.6.0"
+ARCHIVE_ROOT = f"antigravity-optimization-skills-{VERSION}"
+ARCHIVE_TIMESTAMP = (2026, 1, 1, 0, 0, 0)
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+PACKAGE_ROOT_FILES = (
+    Path("README.md"),
+    Path("CHANGELOG.md"),
+    Path("LICENSE"),
+    Path("notices/LICENSE-pstack.txt"),
+    Path("scripts/install-antigravity-triage-route.mjs"),
+    Path("scripts/verify-antigravity-plugin-route.mjs"),
+)
+
+
+def sha256_bytes(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def collect_package_files() -> list[Path]:
+    paths = list(PACKAGE_ROOT_FILES)
+    skills_root = REPOSITORY_ROOT / "skills"
+    if not skills_root.is_dir():
+        raise ValueError("required skills directory is missing")
+
+    paths.extend(
+        Path("skills") / item.relative_to(skills_root)
+        for item in skills_root.rglob("*")
+        if item.is_file()
+    )
+
+    resolved: list[Path] = []
+    for relative_path in sorted(paths, key=lambda item: item.as_posix()):
+        source = REPOSITORY_ROOT / relative_path
+        if relative_path.is_absolute() or ".." in relative_path.parts:
+            raise ValueError(f"package path escapes the repository: {relative_path}")
+        if source.is_symlink() or not source.is_file():
+            raise ValueError(f"required package file is missing or unsafe: {relative_path}")
+        resolved.append(relative_path)
+    if len(resolved) != len(set(resolved)):
+        raise ValueError("package file list contains duplicate paths")
+    return resolved
+
+
+def source_metadata() -> dict[str, object]:
+    head_result = subprocess.run(
+        ["git", "-C", str(REPOSITORY_ROOT), "rev-parse", "HEAD"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    head = head_result.stdout.strip() if head_result.returncode == 0 else "unknown"
+
+    status_result = subprocess.run(
+        ["git", "-C", str(REPOSITORY_ROOT), "status", "--porcelain", "--untracked-files=all"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    dirty = status_result.returncode != 0 or bool(status_result.stdout.strip())
+    return {"sourceHead": head, "sourceWorkingTreeDirty": dirty}
+
+
+def make_zip_info(archive_path: str) -> zipfile.ZipInfo:
+    info = zipfile.ZipInfo(archive_path, date_time=ARCHIVE_TIMESTAMP)
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.create_system = 3
+    info.external_attr = (0o100644 << 16)
+    return info
+
+
+def ensure_output_is_external(output_path: Path) -> None:
+    output_directory = output_path.parent.resolve()
+    try:
+        output_directory.relative_to(REPOSITORY_ROOT)
+    except ValueError:
+        return
+    raise ValueError("generated ZIP and manifests must be outside the source checkout")
+
+
+def write_atomic(path: Path, content: bytes) -> None:
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as temporary_file:
+            temporary_path = Path(temporary_file.name)
+            temporary_file.write(content)
+            temporary_file.flush()
+            os.fsync(temporary_file.fileno())
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path is not None and temporary_path.exists():
+            temporary_path.unlink()
+
+
+def build_package(output_argument: str, force: bool = False) -> tuple[Path, str, int]:
+    output_path = Path(output_argument).expanduser().resolve()
+    if output_path.suffix.lower() != ".zip":
+        raise ValueError("output path must end in .zip")
+    ensure_output_is_external(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    sha_path = Path(f"{output_path}.sha256")
+    files_path = Path(f"{output_path}.files.sha256")
+    existing = [path for path in (output_path, sha_path, files_path) if path.exists()]
+    if existing and not force:
+        raise FileExistsError(
+            "output already exists, pass --force to replace this candidate: "
+            + ", ".join(str(path) for path in existing)
+        )
+
+    package_paths = collect_package_files()
+    file_records = []
+    source_contents: list[tuple[Path, bytes]] = []
+    for relative_path in package_paths:
+        content = (REPOSITORY_ROOT / relative_path).read_bytes()
+        source_contents.append((relative_path, content))
+        file_records.append(
+            {"path": relative_path.as_posix(), "sha256": sha256_bytes(content)}
+        )
+
+    manifest = {
+        "formatVersion": 1,
+        "version": VERSION,
+        "candidate": True,
+        **source_metadata(),
+        "files": file_records,
+    }
+    manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+    temporary_zip: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=output_path.parent,
+            prefix=f".{output_path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as temporary_file:
+            temporary_zip = Path(temporary_file.name)
+
+        with zipfile.ZipFile(temporary_zip, mode="w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+            for relative_path, content in source_contents:
+                archive.writestr(
+                    make_zip_info(f"{ARCHIVE_ROOT}/{relative_path.as_posix()}"),
+                    content,
+                    compress_type=zipfile.ZIP_DEFLATED,
+                    compresslevel=9,
+                )
+            archive.writestr(
+                make_zip_info(f"{ARCHIVE_ROOT}/SHARE-MANIFEST.json"),
+                manifest_bytes,
+                compress_type=zipfile.ZIP_DEFLATED,
+                compresslevel=9,
+            )
+
+        with zipfile.ZipFile(temporary_zip, mode="r") as archive:
+            names = archive.namelist()
+            if len(names) != len(set(names)) or archive.testzip() is not None:
+                raise ValueError("generated ZIP failed its integrity check")
+            if any(name.startswith("/") or ".." in Path(name).parts for name in names):
+                raise ValueError("generated ZIP contains an unsafe archive path")
+            if len(names) != len(source_contents) + 1:
+                raise ValueError("generated ZIP file count does not match its source manifest")
+
+        zip_hash = hashlib.sha256(temporary_zip.read_bytes()).hexdigest()
+        zip_bytes = temporary_zip.read_bytes()
+        archive_hash_lines = []
+        with zipfile.ZipFile(temporary_zip, mode="r") as archive:
+            for archive_name in archive.namelist():
+                archive_hash_lines.append(
+                    f"{sha256_bytes(archive.read(archive_name))}  {archive_name}"
+                )
+
+        os.replace(temporary_zip, output_path)
+        temporary_zip = None
+        write_atomic(sha_path, f"{zip_hash}  {output_path.name}\n".encode("utf-8"))
+        write_atomic(files_path, ("\n".join(archive_hash_lines) + "\n").encode("utf-8"))
+        return output_path, zip_hash, len(source_contents) + 1
+    finally:
+        if temporary_zip is not None and temporary_zip.exists():
+            temporary_zip.unlink()
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", required=True, help="output ZIP path outside the source checkout")
+    parser.add_argument("--force", action="store_true", help="replace an existing ZIP and its manifests")
+    return parser.parse_args()
+
+
+def main() -> int:
+    arguments = parse_args()
+    try:
+        output_path, zip_hash, file_count = build_package(arguments.output, force=arguments.force)
+    except (OSError, ValueError, zipfile.BadZipFile) as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 2
+
+    print(f"ZIP: {output_path}")
+    print(f"SHA256: {zip_hash}")
+    print(f"FILES: {file_count}")
+    print(f"SHA256 MANIFEST: {output_path}.sha256")
+    print(f"FILE MANIFEST: {output_path}.files.sha256")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
