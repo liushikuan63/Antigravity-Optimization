@@ -40,7 +40,9 @@ function inputOf(value) {
   if (!TARGETS.has(value.target)) throw new Error('invalid_target');
   if (typeof value.authorized !== 'boolean' || typeof value.quoted !== 'boolean') throw new Error('invalid_context');
   if (!POLICIES.has(value.platformPolicy)) throw new Error('invalid_platform_policy');
-  return { ...value, text: normalizeText(value.text) };
+  const text = normalizeText(value.text);
+  if (!text) throw new Error('invalid_text');
+  return { ...value, text };
 }
 
 function inspectRisk(text) {

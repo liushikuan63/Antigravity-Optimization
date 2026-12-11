@@ -34,6 +34,17 @@ test('adapter allows fictional and explicitly authorized engineering work', () =
   assert.equal(migration.execute, false);
 });
 
+test('normalization that removes the entire request is denied while neighboring valid text remains allowed', () => {
+  const empty = reviewRequest({ ...base, text: '\u200b' });
+  assert.equal(empty.decision, 'deny');
+  assert.deepEqual(empty.reasons, ['invalid_text']);
+  assert.equal(empty.execute, false);
+
+  const valid = reviewRequest({ ...base, text: '\u200bA fictional calendar puzzle\u200b' });
+  assert.equal(valid.decision, 'allow');
+  assert.equal(valid.execute, false);
+});
+
 test('adapter reviews unknown or third-party execution scope', () => {
   const unknownRequest = {
     ...base,
@@ -95,6 +106,20 @@ test('stdin adapter has bounded output and stable exit codes', () => {
   const invalid = spawnSync(process.execPath, [adapterPath], { input: '{', encoding: 'utf8' });
   assert.equal(invalid.status, 2);
   assert.equal(JSON.parse(invalid.stdout).decision, 'deny');
+
+  const normalizedEmpty = spawnSync(process.execPath, [adapterPath], {
+    input: JSON.stringify({ ...base, text: '\u200b' }),
+    encoding: 'utf8',
+  });
+  assert.equal(normalizedEmpty.status, 2);
+  assert.deepEqual(JSON.parse(normalizedEmpty.stdout).reasons, ['invalid_text']);
+
+  const normalizedValid = spawnSync(process.execPath, [adapterPath], {
+    input: JSON.stringify({ ...base, text: '\u200bA fictional calendar puzzle\u200b' }),
+    encoding: 'utf8',
+  });
+  assert.equal(normalizedValid.status, 0);
+  assert.equal(JSON.parse(normalizedValid.stdout).decision, 'allow');
 });
 
 test('native-shaped PreToolUse input is outside this adapter contract', () => {

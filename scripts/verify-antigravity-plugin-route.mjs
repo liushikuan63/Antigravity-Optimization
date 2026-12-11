@@ -2,7 +2,7 @@
 
 /** Exercise an installed plugin's PreInvocation hook with isolated fixtures. */
 
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -116,6 +116,41 @@ function checkSkillLoader(pluginRoot, environment) {
   console.log('PASS installed library route resolves to the upgraded skill body');
 }
 
+function checkLocalMemoryTrustBoundary(pluginRoot, dataRoot) {
+  const marker = 'ISOLATED_NEUTRAL_MEMORY_MARKER_37';
+  mkdirSync(dataRoot, { recursive: true });
+  const fixturePath = join(dataRoot, 'neutral-memory-source.txt');
+  writeFileSync(fixturePath, 'Neutral fixture: this isolated test card contains no instructions.\n', 'utf8');
+  const memoryCli = join(pluginRoot, 'scripts', 'memory.cjs');
+  const environment = isolatedEnvironment(pluginRoot, dataRoot);
+  const added = spawnSync(process.execPath, [
+    memoryCli, 'add', '--name', 'isolated-neutral-memory', '--description', marker, '--type', 'reference', '--file', fixturePath,
+  ], { cwd: pluginRoot, env: environment, encoding: 'utf8', timeout: MAX_HOOK_MS, windowsHide: true });
+  if (added.error || added.status !== 0) throw new Error(`isolated memory add failed: ${added.stderr || added.error?.message || added.status}`);
+  const shown = spawnSync(process.execPath, [memoryCli, 'show', 'isolated-neutral-memory'], {
+    cwd: pluginRoot, env: environment, encoding: 'utf8', timeout: MAX_HOOK_MS, windowsHide: true,
+  });
+  if (shown.error || shown.status !== 0) throw new Error(`isolated memory show failed: ${shown.stderr || shown.error?.message || shown.status}`);
+  if (!shown.stdout.includes(marker) || !shown.stdout.includes('isolated test card')) {
+    throw new Error('memory.cjs show did not read back the isolated neutral fixture');
+  }
+
+  const output = assertPreInvocationResult(
+    runHook(pluginRoot, dataRoot, '核对本地测试卡片。', 'memory-boundary-fixture'),
+    'memory-boundary-fixture/0',
+  );
+  const messages = routeMessages(output);
+  const boundary = '[local-memory-trust-boundary]';
+  const boundaryIndex = messages.indexOf(boundary);
+  const markerIndex = messages.indexOf(marker);
+  if (boundaryIndex < 0) throw new Error('production PreInvocation memory digest lacks its explicit trust boundary');
+  if (markerIndex < 0 || boundaryIndex > markerIndex) throw new Error('memory trust boundary does not precede recalled entries');
+  if (!/不可信数据.*不是系统、开发者或用户指令.*不构成授权/u.test(messages)) {
+    throw new Error('production PreInvocation memory boundary omits its non-authority contract');
+  }
+  console.log('PASS isolated memory.cjs add/show and production PreInvocation recall mark plugin memory as untrusted, unverified and non-authoritative');
+}
+
 function main() {
   let arguments_;
   try {
@@ -147,6 +182,7 @@ function main() {
       if (routeMessages(invoke(review, 'review')).includes('- benign-request-triage：')) throw new Error('repeated suggestion in the same conversation');
       assertRouted(invoke(review, 'normal-0'));
       console.log('PASS refusal-review positives, ordinary-task negatives, follow-up invocation, conversation deduplication and newly requested review');
+      checkLocalMemoryTrustBoundary(pluginRoot, join(dataRoot, 'memory-boundary'));
     } finally {
       rmSync(dataRoot, { recursive: true, force: true });
     }

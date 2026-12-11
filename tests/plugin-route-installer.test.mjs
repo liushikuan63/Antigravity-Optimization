@@ -180,6 +180,39 @@ test('local skill body or route description is preserved before any write', (con
   assert.equal(existsSync(body), false);
 });
 
+test('installer upgrades the reviewed v0.6.0 adapter and preserves unknown local changes', (context) => {
+  const fixture = createPluginFixture();
+  context.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+
+  const adapterPath = join(fixture.pluginRoot, 'library', 'skills', 'benign-request-triage', 'scripts', 'triage-adapter.mjs');
+  const previousAdapter = readFileSync(join(repositoryRoot, 'tests', 'fixtures', 'triage-adapter-v0.6.0.mjs'));
+  const currentAdapterPath = join(skillSourceRoot, 'scripts', 'triage-adapter.mjs');
+  const currentAdapter = readFileSync(currentAdapterPath);
+  writeText(adapterPath, previousAdapter.toString('utf8'));
+
+  const backupRoot = join(fixture.root, 'backup-v0.6.0-adapter');
+  const upgraded = runInstaller(fixture.pluginRoot, backupRoot, '--apply');
+
+  assert.equal(upgraded.status, 0, upgraded.stderr);
+  assert.equal(hash(readFileSync(adapterPath)), hash(currentAdapter));
+  const manifest = JSON.parse(readFileSync(join(backupRoot, 'manifest.json'), 'utf8'));
+  const adapterRecord = manifest.files.find((record) => record.path === 'library/skills/benign-request-triage/scripts/triage-adapter.mjs');
+  assert.ok(adapterRecord);
+  assert.equal(adapterRecord.beforeSha256, hash(previousAdapter));
+  assert.equal(adapterRecord.afterSha256, hash(currentAdapter));
+  assert.equal(hash(readFileSync(adapterRecord.backupPath)), hash(previousAdapter));
+
+  const customAdapter = Buffer.from('local adapter customization\n', 'utf8');
+  writeFileSync(adapterPath, customAdapter);
+  const customBackupRoot = join(fixture.root, 'backup-custom-adapter');
+  const preserved = runInstaller(fixture.pluginRoot, customBackupRoot, '--apply');
+
+  assert.equal(preserved.status, 2);
+  assert.match(preserved.stderr, /preserving customized scripts\/triage-adapter\.mjs/u);
+  assert.deepEqual(readFileSync(adapterPath), customAdapter);
+  assert.equal(existsSync(customBackupRoot), false);
+});
+
 test('command registration and review intent must match the documented route', () => {
   const hook = (command, type = 'command') => ({ 'agy-opt-turn': { PreInvocation: [{ type, command }] } });
   assert.ok(hasRegisteredPreInvocation(hook('node scripts/turn-reminder.cjs')));

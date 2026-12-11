@@ -25,6 +25,7 @@ PACKAGE_ROOT_FILES = (
     Path("notices/LICENSE-pstack.txt"),
     Path("notices/LICENSE-Qoder-Optimization.txt"),
     Path("scripts/install-antigravity-triage-route.mjs"),
+    Path("scripts/install-antigravity-memory-boundary.mjs"),
     Path("scripts/verify-antigravity-plugin-route.mjs"),
 )
 

@@ -28,6 +28,7 @@ const legacyDescriptionHash = 'ff4c3a3e742e41d6d2c7493b3e9767faa9729cecddedfed42
 const previousSkillHashes = new Map([
   ['SKILL.md', ['bb74a002ab659590876c108028ffda86048f3dd62977eb5d51021ab865506704', '1a94d93359f03cdcaec981fe4b06a1a22bc7f20d380bc5fb191f918dcf4408d2']],
   ['references/examples.md', ['a844eba5f850f07fd924070a6438946cc48467dac177e7045148194fc05e3a0c']],
+  ['scripts/triage-adapter.mjs', ['b738eb0ff039fe5133b3d902f0ee3ae6ad1cdf2d87558d0e3c2af9240ee8383e']],
 ]);
 
 function sha256(content) {
