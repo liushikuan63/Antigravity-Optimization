@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 
-VERSION = "v0.6.0"
+VERSION = "v0.6.1"
 ARCHIVE_ROOT = f"antigravity-optimization-skills-{VERSION}"
 ARCHIVE_TIMESTAMP = (2026, 1, 1, 0, 0, 0)
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]

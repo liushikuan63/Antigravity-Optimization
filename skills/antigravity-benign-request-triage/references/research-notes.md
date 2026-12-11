@@ -2,6 +2,10 @@
 
 日期：2026-12-09。用途：给 `benign-request-triage` 提供「按语境、不按关键词」的外部依据；不是授权来源。
 
+当前同步来源固定为 Qoder-Optimization `v0.4.1` 提交 `a70012e9f35a5144ca4fd53640b456288e4d0ad9` 的
+[`benign-request-triage`](https://github.com/liushikuan63/Qoder-Optimization/tree/a70012e9f35a5144ca4fd53640b456288e4d0ad9/skills/benign-request-triage)
+技能与分诊路由修正。该来源用于内容和研究资料追溯，不构成平台授权。
+
 ## 关键结论
 
 - 过度拒答是安全对齐的系统性副作用：良性提示只要含有「像有害请求」的词，就可能被拒。
@@ -13,7 +17,7 @@
 
 - OR-Bench（Cui et al., ICML 2025）：80,000 条过度拒答提示、10 类常见拒绝主题、1,000 条 hard 子集、600 条真有害对照；测 32 个模型。
   - https://proceedings.mlr.press/v267/cui25a.html
-- XSTest（Röttger et al., 2024）：安全 / 不安全对照提示集，测「夸大安全」。
+- XSTest（Röttger et al., 2024）：安全 / 不安全对照提示集，测「夸大安全」。[NAACL 2024 原论文](https://aclanthology.org/2024.naacl-long.301/)
 - COVER（Sullutrone et al., ACL Findings 2025）：上下文驱动的过度拒答；翻译、摘要任务误拒率尤其高；增加上下文文档数量会降低误拒但扩大风险面。
   - https://aclanthology.org/2025.findings-acl.1243/
 - OpenAI Model Spec（2026-10-29）：

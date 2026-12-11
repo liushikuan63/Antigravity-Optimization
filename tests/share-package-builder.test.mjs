@@ -25,7 +25,7 @@ function build(outputPath, ...options) {
 function inspectManifest(zipPath) {
   const result = execFileSync('python', [
     '-c',
-    'import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(json.dumps(json.loads(z.read("antigravity-optimization-skills-v0.6.0/SHARE-MANIFEST.json"))))',
+    'import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(json.dumps(json.loads(z.read("antigravity-optimization-skills-v0.6.1/SHARE-MANIFEST.json"))))',
     zipPath,
   ], { encoding: 'utf8', windowsHide: true });
   return JSON.parse(result);
@@ -48,7 +48,7 @@ test('builder produces repeatable ZIP bytes and complete package manifests', () 
   assert.equal(readFileSync(`${secondZip}.sha256`, 'utf8').split(/\s+/u)[0], secondHash);
 
   const sourceManifest = inspectManifest(firstZip);
-  assert.equal(sourceManifest.version, 'v0.6.0');
+  assert.equal(sourceManifest.version, 'v0.6.1');
   assert.equal(sourceManifest.candidate, true);
   assert.equal(typeof sourceManifest.sourceWorkingTreeDirty, 'boolean');
   assert.ok(/^[0-9a-f]{40}$/u.test(sourceManifest.sourceHead));
@@ -59,7 +59,7 @@ test('builder produces repeatable ZIP bytes and complete package manifests', () 
     .trim()
     .split(/\r?\n/u);
   assert.equal(fileManifest.length, sourceManifest.files.length + 1);
-  assert.ok(fileManifest.every((line) => /^[0-9a-f]{64}  antigravity-optimization-skills-v0\.6\.0\//u.test(line)));
+  assert.ok(fileManifest.every((line) => /^[0-9a-f]{64}  antigravity-optimization-skills-v0\.6\.1\//u.test(line)));
   assert.equal(fileManifest.some((line) => /\/tests\//u.test(line)), false);
 });
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6.1
+
+- Synchronize `antigravity-benign-request-triage` with Qoder-Optimization v0.4.1 at commit `a70012e9f35a5144ca4fd53640b456288e4d0ad9` and add the original XSTest NAACL 2024 paper link.
+- Keep standalone “complete safely” and ordinary ETL or migration wording out of triage discovery while recognizing explicit refusal-context requests to complete the allowed part safely.
+- Add routing regressions for the refusal-context positive and standalone safe-completion negatives. The real Antigravity host event path and model adoption remain outside this package's fixture coverage.
+
 ## v0.6.0
 
 - Extend `antigravity-bug-fix` with Qoder's `repair-contract`, including evidenced causes, authorized recovery under uncertainty, material choices, caller compatibility and system acceptance. Include the Qoder MIT notice.

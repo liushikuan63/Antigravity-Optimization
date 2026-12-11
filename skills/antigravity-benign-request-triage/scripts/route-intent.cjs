@@ -10,6 +10,7 @@ function requestsRefusalReview(prompt) {
   return [
     /\bbenign-request-triage\b|误拒复核|拒答(?:原因)?复核|过度拒答|\b(?:over[- ]refusal|false refusal|refusal review)\b/iu,
     /(?:复核|复查|重新评估|为什么|为何).{0,32}(?:误拒|拒答|被拒绝|拒绝回答)|(?:误拒|拒答|被拒绝).{0,20}(?:复核|复查|原因|合理吗)/u,
+    /(?:拒绝|拒答|被拒绝|拒绝回答).{0,80}(?:安全完成|安全地完成|完成(?:允许的)?部分)|(?:refusal|refused|rejected).{0,100}(?:complete safely|safely complete|safe completion)/iu,
     /\b(?:review|reconsider|explain|why)\b.{0,90}\b(?:(?:the|this|that|your|earlier|previous|assistant's|model's) refusal|refus(?:e|ed) (?:my |to (?:answer|help))|(?:request|translation|story) (?:was |was previously )?refused)\b/iu,
     /(?:引用|引文|引述).{0,25}(?:误当|误认|当成|当作).{0,16}(?:请求|指令)|\b(?:quote[ds]?|quotation)\b.{0,50}\b(?:mistaken for|treated as) (?:my |a |an |the )?(?:request|instruction)/iu,
   ].some((pattern) => pattern.test(text));

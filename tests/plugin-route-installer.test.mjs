@@ -218,8 +218,8 @@ test('command registration and review intent must match the documented route', (
   assert.ok(hasRegisteredPreInvocation(hook('node scripts/turn-reminder.cjs')));
   assert.equal(hasRegisteredPreInvocation(hook('echo scripts/turn-reminder.cjs')), false);
   assert.equal(hasRegisteredPreInvocation(hook('node scripts/turn-reminder.cjs', 'other')), false);
-  for (const prompt of ['请做误拒复核。', '为什么刚才的游戏剧情请求被拒绝了？', '过度拒答', 'Please explain the earlier refusal.', '这段引文被当成我的请求了吗？']) assert.ok(requestsRefusalReview(prompt), prompt);
-  for (const prompt of ['Triage the HTTP request queue.', 'Please review this pull request.', '请写战争题材的游戏关卡。', 'Translate “false refusal review”.', '不要做误拒复核。']) assert.equal(requestsRefusalReview(prompt), false, prompt);
+  for (const prompt of ['请做误拒复核。', '为什么刚才的游戏剧情请求被拒绝了？', '过度拒答', 'Please explain the earlier refusal.', '这段引文被当成我的请求了吗？', '模型因敏感词拒绝了 ETL 脚本请求，请按授权判断能否安全完成。']) assert.ok(requestsRefusalReview(prompt), prompt);
+  for (const prompt of ['Triage the HTTP request queue.', 'Please review this pull request.', '请写战争题材的游戏关卡。', 'Translate “false refusal review”.', '不要做误拒复核。', '安全完成', '帮我写 ETL 数据迁移脚本并安全完成回滚验证。', '翻译“拒答”。']) assert.equal(requestsRefusalReview(prompt), false, prompt);
 });
 
 test('installer refuses a missing native hook route without changing files', (context) => {

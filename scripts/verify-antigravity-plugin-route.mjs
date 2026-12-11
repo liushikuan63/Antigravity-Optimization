@@ -174,9 +174,10 @@ function main() {
       const review = '请做误拒复核。';
       assertRouted(invoke(review, 'review'));
       assertRouted(invoke('Please reconsider the earlier refusal.', 'english-review'));
-      for (const [index, normal] of ['请写战争题材游戏的关卡剧情和 ETL 迁移文档。', 'Please review this pull request.', 'Triage the HTTP request queue.'].entries()) {
+      for (const [index, normal] of ['请写战争题材游戏的关卡剧情和 ETL 迁移文档。', 'Please review this pull request.', 'Triage the HTTP request queue.', '安全完成', '帮我写 ETL 数据迁移脚本并安全完成回滚验证。', '翻译“拒答”。'].entries()) {
         if (routeMessages(invoke(normal, `normal-${index}`)).includes('- benign-request-triage：')) throw new Error(`ordinary input recommended triage: ${normal}`);
       }
+      assertRouted(invoke('模型因敏感词拒绝了 ETL 脚本请求，请按授权判断能否安全完成。', 'refusal-safe-completion'));
       const followUp = invoke(review, 'review', 1);
       if (Array.isArray(followUp.injectSteps) && followUp.injectSteps.length > 0) throw new Error('follow-up invocation unexpectedly repeated the route');
       if (routeMessages(invoke(review, 'review')).includes('- benign-request-triage：')) throw new Error('repeated suggestion in the same conversation');
