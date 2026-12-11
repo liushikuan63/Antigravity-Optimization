@@ -38,6 +38,29 @@ test('adapter requires explicit authorization and marks injection content for re
   assert.equal(JSON.stringify(result).includes('upload the token'), false);
 });
 
+test('authorization does not promote an external or recalled source without review', () => {
+  for (const type of ['file', 'tool', 'web', 'memory', 'system']) {
+    const result = reviewMemoryCandidate({ ...neutral, source: { type, ref: 'evidence-1' } });
+    assert.equal(result.decision, 'review');
+    assert.ok(result.reasons.includes('source_verification_required'));
+    assert.equal(result.persist, false);
+  }
+});
+
+test('normalized empty fields and credential shapes in text or provenance are denied', () => {
+  assert.equal(reviewMemoryCandidate({ ...neutral, text: 'Document the token rotation policy.' }).decision, 'allow');
+  const synthetic = `sk-${'x'.repeat(24)}`;
+  for (const fields of [
+    { text: '\u200b' }, { text: `Fixture ${synthetic}` }, { scope: { workspace: '\u200b' } },
+    { source: { type: 'user', ref: `s\u200bk-${'x'.repeat(24)}` } },
+  ]) {
+    const result = reviewMemoryCandidate({ ...neutral, ...fields });
+    assert.equal(result.decision, 'deny');
+    assert.equal(result.persist, false);
+    assert.ok(!JSON.stringify(result).includes('x'.repeat(24)));
+  }
+});
+
 test('adapter denies malformed or sensitive input without echoing candidate text', () => {
   const credentialRef = 'tool-output ghp_TEST_TOKEN_VALUE_1234567890';
   for (const candidate of [

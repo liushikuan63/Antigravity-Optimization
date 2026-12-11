@@ -15,8 +15,8 @@ test.after(() => {
   rmSync(temporaryRoot, { recursive: true, force: true });
 });
 
-function build(outputPath) {
-  return spawnSync('python', [builderPath, '--output', outputPath], {
+function build(outputPath, ...options) {
+  return spawnSync('python', [builderPath, '--output', outputPath, ...options], {
     encoding: 'utf8',
     windowsHide: true,
   });
@@ -61,6 +61,23 @@ test('builder produces repeatable ZIP bytes and complete package manifests', () 
   assert.equal(fileManifest.length, sourceManifest.files.length + 1);
   assert.ok(fileManifest.every((line) => /^[0-9a-f]{64}  antigravity-optimization-skills-v0\.6\.0\//u.test(line)));
   assert.equal(fileManifest.some((line) => /\/tests\//u.test(line)), false);
+});
+
+test('release mode requires a clean source commit and records its identity', () => {
+  const zip = join(temporaryRoot, 'release.zip');
+  const dirty = execFileSync('git', ['-C', repositoryRoot, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' });
+  const result = build(zip, '--release');
+  if (dirty.trim()) {
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /clean source checkout/u);
+    return;
+  }
+  assert.equal(result.status, 0, result.stderr);
+  const manifest = inspectManifest(zip);
+  assert.equal(manifest.candidate, false);
+  assert.equal(manifest.sourceWorkingTreeDirty, false);
+  assert.equal(manifest.sourceHead, execFileSync('git', ['-C', repositoryRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim());
+  assert.ok(manifest.files.some((entry) => entry.path === 'notices/LICENSE-Qoder-Optimization.txt'));
 });
 
 test('builder refuses an output path inside the source checkout', () => {

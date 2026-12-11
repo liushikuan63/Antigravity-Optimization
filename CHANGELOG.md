@@ -2,7 +2,10 @@
 
 ## v0.6.0
 
-- Unpublished candidate based on the tagged v0.5.2 release plus local changes. There is no v0.6.0 tag, GitHub release, or published download asset.
+- Extend `antigravity-bug-fix` with Qoder's `repair-contract`, including evidenced causes, authorized recovery under uncertainty, material choices, caller compatibility and system acceptance. Include the Qoder MIT notice.
+- Match explicit refusal-review intent in the existing capability router. Preserve customized skill bodies, descriptions and unrecognized integration points. Cover ordinary pull-request reviews, isolated loader readback, later user turns and conversation deduplication.
+- Require independent verification for memory candidates from files, tools, web pages, summaries or supplied system labels. Deny normalized empty values and recognized credentials in the candidate or its provenance.
+- Build formal releases with `--release` from clean, pinned Git blobs and include the source revision and hashes in the archive manifest.
 - Add `antigravity-benign-request-triage` for separating sensitive vocabulary from the requested operation, target, authorization, quoted data, and applicable platform policy. Fictional, educational, or engineering labels do not bypass safety boundaries.
 - Add the dependency-free `triage-adapter.mjs` advisory preflight. It returns `allow`, `review`, or `deny` without executing requests, writing memory, opening databases, or using the network. It is not registered as a command hook. The existing plugin `PreInvocation` route is reused and verified separately below.
 - Add `antigravity-memory-security` for reviewing memory inputs, recording provenance, withholding untrusted instructions from persistent memory, and treating retrieved memories as untrusted data.

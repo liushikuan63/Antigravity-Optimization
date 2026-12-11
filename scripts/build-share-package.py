@@ -23,6 +23,7 @@ PACKAGE_ROOT_FILES = (
     Path("CHANGELOG.md"),
     Path("LICENSE"),
     Path("notices/LICENSE-pstack.txt"),
+    Path("notices/LICENSE-Qoder-Optimization.txt"),
     Path("scripts/install-antigravity-triage-route.mjs"),
     Path("scripts/verify-antigravity-plugin-route.mjs"),
 )
@@ -113,7 +114,7 @@ def write_atomic(path: Path, content: bytes) -> None:
             temporary_path.unlink()
 
 
-def build_package(output_argument: str, force: bool = False) -> tuple[Path, str, int]:
+def build_package(output_argument: str, force: bool = False, release: bool = False) -> tuple[Path, str, int]:
     output_path = Path(output_argument).expanduser().resolve()
     if output_path.suffix.lower() != ".zip":
         raise ValueError("output path must end in .zip")
@@ -130,10 +131,21 @@ def build_package(output_argument: str, force: bool = False) -> tuple[Path, str,
         )
 
     package_paths = collect_package_files()
+    metadata = source_metadata()
+    if release and (metadata["sourceWorkingTreeDirty"] or metadata["sourceHead"] == "unknown"):
+        raise ValueError("release archives require a clean source checkout and a known commit")
     file_records = []
     source_contents: list[tuple[Path, bytes]] = []
     for relative_path in package_paths:
-        content = (REPOSITORY_ROOT / relative_path).read_bytes()
+        if release:
+            # Git blobs also pin line endings across checkouts.
+            git_object = f"{metadata['sourceHead']}:{relative_path.as_posix()}"
+            blob = subprocess.run(["git", "-C", str(REPOSITORY_ROOT), "cat-file", "blob", git_object], capture_output=True)
+            if blob.returncode != 0:
+                raise ValueError(f"release file is absent from the source commit: {relative_path}")
+            content = blob.stdout
+        else:
+            content = (REPOSITORY_ROOT / relative_path).read_bytes()
         source_contents.append((relative_path, content))
         file_records.append(
             {"path": relative_path.as_posix(), "sha256": sha256_bytes(content)}
@@ -142,8 +154,8 @@ def build_package(output_argument: str, force: bool = False) -> tuple[Path, str,
     manifest = {
         "formatVersion": 1,
         "version": VERSION,
-        "candidate": True,
-        **source_metadata(),
+        "candidate": not release,
+        **metadata,
         "files": file_records,
     }
     manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
@@ -184,7 +196,6 @@ def build_package(output_argument: str, force: bool = False) -> tuple[Path, str,
                 raise ValueError("generated ZIP file count does not match its source manifest")
 
         zip_hash = hashlib.sha256(temporary_zip.read_bytes()).hexdigest()
-        zip_bytes = temporary_zip.read_bytes()
         archive_hash_lines = []
         with zipfile.ZipFile(temporary_zip, mode="r") as archive:
             for archive_name in archive.namelist():
@@ -206,13 +217,14 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, help="output ZIP path outside the source checkout")
     parser.add_argument("--force", action="store_true", help="replace an existing ZIP and its manifests")
+    parser.add_argument("--release", action="store_true", help="build from the clean source commit for a formal release")
     return parser.parse_args()
 
 
 def main() -> int:
     arguments = parse_args()
     try:
-        output_path, zip_hash, file_count = build_package(arguments.output, force=arguments.force)
+        output_path, zip_hash, file_count = build_package(arguments.output, force=arguments.force, release=arguments.release)
     except (OSError, ValueError, zipfile.BadZipFile) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2

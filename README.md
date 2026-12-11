@@ -2,11 +2,11 @@
 
 This repository contains focused, on-demand skills for Antigravity engineering workflows.
 
-Current candidate: `v0.6.0` (unpublished; based on tagged `v0.5.2` plus the current local candidate changes)
+Current version: `v0.6.0`. Download published archives from [GitHub Releases](https://github.com/liushikuan63/Antigravity-Optimization/releases).
 
 | Skill | Use it when |
 | --- | --- |
-| `antigravity-bug-fix` | A user reports incorrect functional behavior and asks for a repair. For performance issues or requested optimization, use `antigravity-performance-evidence`. |
+| `antigravity-bug-fix` | A user reports functional breakage or asks for repair triage, reversible recovery, repair scope or caller acceptance (修复分诊、止血方案、修复验收). |
 | `antigravity-delivery-evidence` | A user asks whether a completed task's claims match the implementation, Plan, Files Changed, Walkthrough, and relevant Browser or Artifact evidence. |
 | `antigravity-benign-request-triage` | The user asks to review an existing refusal or suspected over-refusal, or to assess whether quoted instructions were mistaken for the request. |
 | `antigravity-memory-security` | A task involves suspected prompt injection into persistent memory, reviewing what may be remembered, or safely using retrieved memories. |
@@ -16,9 +16,9 @@ Current candidate: `v0.6.0` (unpublished; based on tagged `v0.5.2` plus the curr
 
 ## Install
 
-Build a candidate ZIP from the repository root with `python scripts/build-share-package.py --output <path-to-zip>`. The builder uses only the Python standard library, places files under a versioned package root inside the ZIP, writes SHA256 and per-file manifests beside it, and refuses to place generated output inside the source checkout. Run `node --test tests/*.test.mjs` for the adapter, index, and package-builder checks.
+Build a release ZIP from a clean checkout with `python scripts/build-share-package.py --release --output <path-to-zip>`. It reads the identified Git commit's file bytes and writes the ZIP, SHA256 and per-file manifests outside the checkout. Omit `--release` to test a working-tree candidate. Run `node --test tests/*.test.mjs` for the adapters, routes, metadata and package checks.
 
-Copy each selected skill directory from the ZIP into Antigravity's global skills directory at `~/.gemini/config/skills/`, preserving its folder name. A read-only `GetAllSkills` response from Antigravity 2.39.0 previously confirmed this discovery path and listed the five preexisting skills at that time. The candidate skills still need a fresh host readback after installation. Antigravity discovers skills under customization roots such as a workspace `.agents/skills/` or the global `~/.gemini/config/skills/`. This repository's top-level `skills/` directory is package source and is not itself a host discovery root. The host initially receives skill names and descriptions, then loads the selected `SKILL.md` on activation. If the existing `antigravity-optimization` plugin is installed, upgrade its duplicate triage route with the packaged installer. The installer preserves a per-file backup and uses the plugin's existing `PreInvocation` route.
+Copy each selected skill directory from the ZIP into `~/.gemini/config/skills/` or the workspace's `.agents/skills/`, preserving its folder name. For an existing installation, compare its bytes with the previous release before replacing it. Keep local edits and merge the corresponding changes. A read-only `GetAllSkills` response from Antigravity 2.39.0 previously listed the five skills installed at that time. Host discovery of this version requires a new readback. The host initially receives names and descriptions and loads the selected `SKILL.md` on activation. If the existing `antigravity-optimization` plugin is installed, upgrade its duplicate library route with the packaged installer.
 
 ```powershell
 node scripts/install-antigravity-triage-route.mjs `
@@ -29,11 +29,11 @@ node scripts/verify-antigravity-plugin-route.mjs `
   --plugin-root "$env:USERPROFILE\.gemini\config\plugins\antigravity-optimization"
 ```
 
-On the host inspected while preparing this candidate, the installed `antigravity-optimization` plugin indexed a `benign-request-triage` library skill through `skills-router`. Its prior description routed on broad topic words and claimed that fictional, historical, and engineering labels always allowed a request. This conflicts with checks for the requested operation, authorization, and transferability. The installer updates only that skill's body and descriptions in `library/index.json` and `catalog.json`, keeps its route name and path, adds the packaged adapter, and leaves plugin hooks and guard configuration unchanged. It requires the existing `PreInvocation` route and an enabled capability router, and makes a file-by-file backup before writing. The verification command calls the installed plugin's real `turn-reminder.cjs` with isolated native-shaped fixtures. It does not simulate Antigravity launching the hook.
+The older plugin indexed `benign-request-triage` through the library's keyword scorer. Ordinary pull-request reviews could match its name and description, while a single explicit refusal-review phrase could fall below the score threshold. The updater inserts an intent check for this one skill before the common scorer, keeps the registered `PreInvocation` command and other routes, and updates its body and descriptions. It checks recognized skill bytes, descriptions and the router integration point before writing. Customized entries that need a manual merge stop the update. Backups contain the original bytes and a per-file manifest. Reapplying an identical update reports zero changes. The verification command exercises production `turn-reminder.cjs` and `skill-load.cjs` against isolated inputs. Host dispatch and model activation require a live application turn.
 
 ## Scope
 
-`antigravity-bug-fix` adapts pstack's evidence-led workflow through reproducible observations, behavior-level regression checks, and focused changes using the target project's existing tools. [Source at the reviewed pstack revision](https://github.com/cursor/plugins/blob/ecaecf2a4bcdf75d2e0ebfcd3a20dcdbcb2320a8/pstack/skills/poteto-mode/playbooks/bug-fix.md).
+`antigravity-bug-fix` combines pstack's reproducible observations and behavior-level regression checks with Qoder's `repair-contract`. The skill covers evidence and uncertainty, authorized reversible containment, choices with materially different consequences, impact on callers and system acceptance. The companion MIT notice is included alongside pstack's notice. [pstack source](https://github.com/cursor/plugins/blob/ecaecf2a4bcdf75d2e0ebfcd3a20dcdbcb2320a8/pstack/skills/poteto-mode/playbooks/bug-fix.md) · [Qoder source](https://github.com/liushikuan63/Qoder-Optimization/blob/7e29efea7a2991d6b1a76a1b494c469087cb8d88/skills/repair-contract/SKILL.md) · [Qoder license](notices/LICENSE-Qoder-Optimization.txt).
 
 `antigravity-performance-evidence` adapts pstack's performance investigation and benchmark review methods. It checks that the measured work occurred, compares relevant runtime conditions and output correctness, identifies a supported limiter, and connects local measurements to the user-facing path. It reports faster, slower, no measurable difference, inconclusive, or failed according to the measurements and correctness evidence. Sample size and instrumentation follow the decision and the project's available tools. Sources at the reviewed pstack revision include the [performance issue playbook](https://github.com/cursor/plugins/blob/faa9c56d0f8034ef75948c7f0dc411ff2d950251/pstack/skills/poteto-mode/playbooks/perf-issue.md) and [benchmark checklist](https://github.com/cursor/plugins/blob/faa9c56d0f8034ef75948c7f0dc411ff2d950251/pstack/skills/benchmark-checklist/SKILL.md).
 

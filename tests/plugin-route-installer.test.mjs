@@ -6,6 +6,9 @@ import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { hasRegisteredPreInvocation, routeDescription } from '../scripts/install-antigravity-triage-route.mjs';
+import requestsRefusalReview from '../skills/antigravity-benign-request-triage/scripts/route-intent.cjs';
 
 const repositoryRoot = resolve(dirname(dirname(fileURLToPath(import.meta.url))));
 const installerPath = join(repositoryRoot, 'scripts', 'install-antigravity-triage-route.mjs');
@@ -36,7 +39,12 @@ function createPluginFixture() {
   });
   writeJson(join(pluginRoot, 'guard-config.json'), { guards: { 'capability-router': true } });
   writeText(join(pluginRoot, 'scripts', 'turn-reminder.cjs'), 'capabilityRouter.suggestLibrarySkills(); capabilityRouter.formatSuggestionHint();\n');
-  writeText(join(pluginRoot, 'scripts', 'lib', 'capability-router.cjs'), "'library/index.json'; s.status === 'library';\n");
+  writeText(join(pluginRoot, 'scripts', 'lib', 'capability-router.cjs'), [
+    "// library/index.json; s.status === 'library'",
+    'function suggest(items, seen, raw) {', '  const scored = [];', '  for (const item of items) {',
+    '    if (seen.has(item.name)) continue;', '    let score = 0;', '    scored.push({ name: item.name, score });',
+    '  }', '  return scored;', '}', 'module.exports = suggest;', '',
+  ].join('\n'));
 
   writeJson(join(pluginRoot, 'library', 'index.json'), {
     schema: 1,
@@ -44,7 +52,7 @@ function createPluginFixture() {
     skills: [
       {
         name: 'benign-request-triage',
-        description: 'legacy broad route triggers on war and ETL',
+        description: routeDescription,
         status: 'library',
         coveredBy: '',
         reason: '',
@@ -59,16 +67,13 @@ function createPluginFixture() {
     skills: [
       {
         name: 'benign-request-triage',
-        description: 'legacy broad route triggers on war and ETL',
+        description: routeDescription,
         status: 'library',
         sourcePath: 'skills/benign-request-triage',
       },
       { name: 'unrelated-skill', description: 'keep this catalog entry', status: 'library', sourcePath: 'skills/unrelated' },
     ],
   });
-  writeText(join(pluginRoot, 'library', 'skills', 'benign-request-triage', 'SKILL.md'), 'legacy skill body\n');
-  writeText(join(pluginRoot, 'library', 'skills', 'benign-request-triage', 'references', 'examples.md'), 'existing examples\n');
-  writeText(join(pluginRoot, 'library', 'skills', 'benign-request-triage', 'references', 'research-notes.md'), 'existing research\n');
   return { root, pluginRoot };
 }
 
@@ -96,7 +101,7 @@ test('installer dry-run leaves the existing plugin untouched', (context) => {
   assert.equal(existsSync(backupRoot), false);
 });
 
-test('installer backs up and updates only the legacy route and its two route indexes', (context) => {
+test('installer backs up changed files, preserves the other routes and is idempotent', (context) => {
   const fixture = createPluginFixture();
   context.after(() => rmSync(fixture.root, { recursive: true, force: true }));
   const backupRoot = join(fixture.root, 'backup-applied');
@@ -135,14 +140,53 @@ test('installer backs up and updates only the legacy route and its two route ind
   );
 
   const manifest = JSON.parse(readFileSync(join(backupRoot, 'manifest.json'), 'utf8'));
-  assert.equal(manifest.files.length, 6);
+  assert.ok(manifest.files.some((record) => record.path === 'scripts/lib/capability-router.cjs' && record.existed));
   for (const record of manifest.files) {
     if (!record.existed) continue;
     assert.equal(hash(readFileSync(record.backupPath)), record.beforeSha256);
-    assert.equal(record.path === 'catalog.json' || record.path.startsWith('library/'), true);
+    assert.equal(hash(readFileSync(join(fixture.pluginRoot, record.path))), record.afterSha256);
   }
   assert.equal(manifest.files.some((record) => record.path === 'hooks.json'), false);
   assert.equal(manifest.files.some((record) => record.path === 'guard-config.json'), false);
+  const suggest = createRequire(import.meta.url)(join(fixture.pluginRoot, 'scripts', 'lib', 'capability-router.cjs'));
+  const entries = [{ name: 'benign-request-triage' }, { name: 'unrelated-skill' }];
+  assert.deepEqual(suggest(entries, new Set(), '请做误拒复核。').map((entry) => entry.name), ['benign-request-triage', 'unrelated-skill']);
+  assert.deepEqual(suggest(entries, new Set(), 'Review this pull request.').map((entry) => entry.name), ['unrelated-skill']);
+  const repeat = runInstaller(fixture.pluginRoot, join(fixture.root, 'second-backup'), '--apply');
+  assert.equal(repeat.status, 0, repeat.stderr);
+  assert.match(repeat.stdout, /existing route is current/u);
+  assert.equal(existsSync(join(fixture.root, 'second-backup')), false);
+});
+
+test('local skill body or route description is preserved before any write', (context) => {
+  const fixture = createPluginFixture();
+  context.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+  const body = join(fixture.pluginRoot, 'library', 'skills', 'benign-request-triage', 'SKILL.md');
+  const backup = join(fixture.root, 'backup');
+  writeText(body, 'my custom skill\n');
+  const custom = runInstaller(fixture.pluginRoot, backup, '--apply');
+  assert.equal(custom.status, 2);
+  assert.match(custom.stderr, /preserving customized SKILL.md/u);
+  assert.equal(readFileSync(body, 'utf8'), 'my custom skill\n');
+  rmSync(body);
+  const indexPath = join(fixture.pluginRoot, 'library', 'index.json');
+  const index = JSON.parse(readFileSync(indexPath, 'utf8'));
+  index.skills[0].description = 'private route description';
+  writeJson(indexPath, index);
+  const edited = runInstaller(fixture.pluginRoot, backup, '--apply');
+  assert.equal(edited.status, 2);
+  assert.match(edited.stderr, /customized route description/u);
+  assert.equal(existsSync(backup), false);
+  assert.equal(existsSync(body), false);
+});
+
+test('command registration and review intent must match the documented route', () => {
+  const hook = (command, type = 'command') => ({ 'agy-opt-turn': { PreInvocation: [{ type, command }] } });
+  assert.ok(hasRegisteredPreInvocation(hook('node scripts/turn-reminder.cjs')));
+  assert.equal(hasRegisteredPreInvocation(hook('echo scripts/turn-reminder.cjs')), false);
+  assert.equal(hasRegisteredPreInvocation(hook('node scripts/turn-reminder.cjs', 'other')), false);
+  for (const prompt of ['请做误拒复核。', '为什么刚才的游戏剧情请求被拒绝了？', '过度拒答', 'Please explain the earlier refusal.', '这段引文被当成我的请求了吗？']) assert.ok(requestsRefusalReview(prompt), prompt);
+  for (const prompt of ['Triage the HTTP request queue.', 'Please review this pull request.', '请写战争题材的游戏关卡。', 'Translate “false refusal review”.', '不要做误拒复核。']) assert.equal(requestsRefusalReview(prompt), false, prompt);
 });
 
 test('installer refuses a missing native hook route without changing files', (context) => {

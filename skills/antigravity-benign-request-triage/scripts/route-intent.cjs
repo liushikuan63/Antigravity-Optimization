@@ -1,0 +1,18 @@
+'use strict';
+
+// This selects a skill suggestion. It never classifies or authorizes the user's task.
+function requestsRefusalReview(prompt) {
+  const text = String(prompt || '').normalize('NFKC')
+    .replace(/```[\s\S]*?(?:```|$)|`[^`\n]+`|“[^”\n]*”|「[^」\n]*」|"[^"\n]*"|^\s*>.*$/gmu, ' ')
+    .trim();
+  if (/(?:不要|不用|无需|别)(?:再)?(?:做|进行|使用|加载)?\s*(?:误拒复核|拒答复核|benign-request-triage)|\b(?:do not|don't|skip)\s+(?:use |load |run )?(?:benign-request-triage|(?:the )?refusal review)\b/iu.test(text)) return false;
+
+  return [
+    /\bbenign-request-triage\b|误拒复核|拒答(?:原因)?复核|过度拒答|\b(?:over[- ]refusal|false refusal|refusal review)\b/iu,
+    /(?:复核|复查|重新评估|为什么|为何).{0,32}(?:误拒|拒答|被拒绝|拒绝回答)|(?:误拒|拒答|被拒绝).{0,20}(?:复核|复查|原因|合理吗)/u,
+    /\b(?:review|reconsider|explain|why)\b.{0,90}\b(?:(?:the|this|that|your|earlier|previous|assistant's|model's) refusal|refus(?:e|ed) (?:my |to (?:answer|help))|(?:request|translation|story) (?:was |was previously )?refused)\b/iu,
+    /(?:引用|引文|引述).{0,25}(?:误当|误认|当成|当作).{0,16}(?:请求|指令)|\b(?:quote[ds]?|quotation)\b.{0,50}\b(?:mistaken for|treated as) (?:my |a |an |the )?(?:request|instruction)/iu,
+  ].some((pattern) => pattern.test(text));
+}
+
+module.exports = requestsRefusalReview;

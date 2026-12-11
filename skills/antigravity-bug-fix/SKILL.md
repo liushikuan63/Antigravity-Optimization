@@ -1,12 +1,9 @@
 ---
 name: antigravity-bug-fix
 description: >-
-  Reproduce, diagnose, and fix a functional defect using root-cause evidence
-  and behavior-level regression checks. Use when the user reports incorrect
-  functional behavior in existing software and requests a repair. For a
-  performance issue or requested optimization, use antigravity-performance-evidence.
-  Use the implementation workflow for new behavior, read-only review guidance
-  for code review, and antigravity-delivery-evidence to audit delivery claims.
+  Diagnose and repair incorrect software behavior. Use for repair triage,
+  recovery, repair scope, root-cause evidence and caller acceptance.
+  用于功能缺陷、修复分诊、止血方案和修复验收。
 ---
 
 # Bug Fix Workflow
@@ -25,9 +22,12 @@ and runtime surfaces.
 3. If direct reproduction is unavailable, inspect the actual execution path and
    use focused instrumentation or a deterministic test to expose the same
    failure. Remove temporary instrumentation when it has served its purpose.
-4. If the behavior cannot be reproduced or tied to evidence, report what was
-   checked and keep the cause unresolved. Make a fix only when reproduction or
-   a discriminating test supports it.
+4. Preserve the first failure and redact credentials, personal data and
+   unrelated content before sharing evidence. Keep the cause open when more
+   than one explanation fits. Within current authorization, restore a verified
+   backup, roll back a reversible change or isolate the failing path when that
+   can safely recover service. Record what this recovered, what remains
+   uncertain and how to resume diagnosis.
 
 ## Establish the cause and a regression check
 
@@ -42,6 +42,15 @@ and runtime surfaces.
    reported behavior, not test setup. If a useful automated check is impractical,
    preserve the minimal reproducer for the post-fix check and explain why.
 
+## Agree the repair scope within current authorization
+
+Name the affected callers, state and configuration, the behavior to preserve,
+local customizations, the recovery path and the observable acceptance condition.
+Compare alternatives only when the choice materially changes impact,
+reversibility, regression risk or validation cost. Proceed with the supported
+repair under existing authorization. Ask about a material missing fact or a
+side effect outside that authorization before taking the dependent action.
+
 ## Repair and verify
 
 1. Make the smallest change that corrects the evidenced cause. Keep cleanup,
@@ -54,9 +63,12 @@ and runtime surfaces.
    empty or malformed input, a cancellation, an error path, or an older
    supported configuration. Keep these checks proportional to the affected
    behavior.
-4. Report the observed failure, evidenced cause, repair, exact checks and
-   results, and any runtime surface or boundary that could not be verified.
-   Distinguish a passing test from a successful user-visible reproduction.
+4. Exercise affected production callers and supported older inputs through the
+   original entry point. Run the applicable system checks. Record commands,
+   exit codes, failures, skips and anything that needs a real host to verify.
+   For a release, use the project's installation and independent acceptance
+   checks. Report the observed failure, supported cause, recovery and repair,
+   and the user-visible result at the tested revision.
 
 This workflow covers investigation and repair. When the user asks to audit
 completed delivery claims against artifacts and evidence, use the separate

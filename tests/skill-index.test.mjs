@@ -26,7 +26,7 @@ test('every skill has matching frontmatter and a README index entry', () => {
 });
 
 test('candidate skill descriptions fit the local Antigravity routing guideline', () => {
-  for (const skillName of ['antigravity-benign-request-triage', 'antigravity-memory-security']) {
+  for (const skillName of ['antigravity-bug-fix', 'antigravity-benign-request-triage', 'antigravity-memory-security']) {
     const skill = readFileSync(join(skillsDirectory, skillName, 'SKILL.md'), 'utf8');
     const description = skill.match(/^description:\s*>-\s*\n([\s\S]*?)\n---$/m);
 
@@ -36,7 +36,7 @@ test('candidate skill descriptions fit the local Antigravity routing guideline',
 });
 
 test('the README release or candidate version has a changelog entry', () => {
-  const release = readme.match(/^Current (?:release: \[(v\d+\.\d+\.\d+)\]|candidate: `?(v\d+\.\d+\.\d+))/m);
+  const release = readme.match(/^Current (?:release: \[(v\d+\.\d+\.\d+)\]|(?:candidate|version): `?(v\d+\.\d+\.\d+))/m);
 
   assert.ok(release, 'README should identify the current release or candidate');
   const version = release[1] || release[2];

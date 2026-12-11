@@ -108,8 +108,9 @@ reviewed wrapper that maps both contracts and exercises the real event path.
 For the existing `antigravity-optimization` plugin, run the packaged
 `install-antigravity-triage-route.mjs` route upgrade command from the repository
 README with its plugin root and `--apply`.
-It upgrades only the indexed `benign-request-triage` library route,
-backs up each affected file, and reuses the plugin's existing native
+It upgrades the indexed `benign-request-triage` library route and inserts
+its review-intent check in the existing capability router. It backs up
+changed files, preserves local skill edits for manual review, and reuses the native
 `PreInvocation` hook. It does not register the standalone adapter as a hook or
 change `hooks.json`. Other plugins need a separate host adapter reviewed
 against their own input and output contracts. A skill fixture or CLI test does

@@ -3,23 +3,32 @@
 /** Upgrade the existing Antigravity Optimization library route with backups. */
 
 import { randomUUID, createHash } from 'node:crypto';
-import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import requestsRefusalReview from '../skills/antigravity-benign-request-triage/scripts/route-intent.cjs';
 
 const scriptPath = fileURLToPath(import.meta.url);
 const distributionRoot = resolve(dirname(scriptPath), '..');
 const skillSourceRoot = join(distributionRoot, 'skills', 'antigravity-benign-request-triage');
 const routeName = 'benign-request-triage';
 const routePath = `library/skills/${routeName}/SKILL.md`;
-const routeDescription = '仅在用户要求复核一次拒答或疑似误拒，或评估引用指令是否被误当成请求时使用。触发词：误拒复核、拒答原因复核、over-refusal review、false refusal review。普通请求仅含敏感题材时不触发。';
+export const routeDescription = '仅在用户要求复核一次拒答或疑似误拒，或评估引用指令是否被误当成请求时使用。触发词：误拒复核、拒答原因复核、over-refusal review、false refusal review。普通请求仅含敏感题材时不触发。';
 const installFiles = [
   ['SKILL.md', join(skillSourceRoot, 'SKILL.md')],
   ['references/examples.md', join(skillSourceRoot, 'references', 'examples.md')],
   ['references/research-notes.md', join(skillSourceRoot, 'references', 'research-notes.md')],
   ['scripts/triage-adapter.mjs', join(skillSourceRoot, 'scripts', 'triage-adapter.mjs')],
 ];
+
+// Reviewed legacy Qoder snapshot and the previous v0.6.0 candidate. Other bodies or
+// descriptions may be local adaptations. Preserve those for a manual merge.
+const legacyDescriptionHash = 'ff4c3a3e742e41d6d2c7493b3e9767faa9729cecddedfed429d2ecd024151da6';
+const previousSkillHashes = new Map([
+  ['SKILL.md', ['bb74a002ab659590876c108028ffda86048f3dd62977eb5d51021ab865506704', '1a94d93359f03cdcaec981fe4b06a1a22bc7f20d380bc5fb191f918dcf4408d2']],
+  ['references/examples.md', ['a844eba5f850f07fd924070a6438946cc48467dac177e7045148194fc05e3a0c']],
+]);
 
 function sha256(content) {
   return createHash('sha256').update(content).digest('hex');
@@ -38,12 +47,18 @@ function parseArguments(argv) {
   return options;
 }
 
-function readJson(path, label) {
+function readJson(path, label, content) {
   try {
-    return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/u, ''));
+    return JSON.parse((content ?? readFileSync(path)).toString('utf8').replace(/^\uFEFF/u, ''));
   } catch (error) {
     throw new Error(`${label} is missing or invalid: ${error.message}`);
   }
+}
+
+export function hasRegisteredPreInvocation(hooks) {
+  const handlers = hooks['agy-opt-turn']?.PreInvocation;
+  return Array.isArray(handlers) && handlers.some((handler) => handler?.type === 'command'
+    && /^node\s+(?:"(?:\.\/)?scripts\/turn-reminder\.cjs"|(?:\.\/)?scripts\/turn-reminder\.cjs)$/u.test(String(handler.command || '').trim().replaceAll('\\', '/')));
 }
 
 function assertRegularFile(path, label) {
@@ -76,15 +91,14 @@ function validatePlugin(pluginRoot) {
   const hooksPath = join(pluginRoot, 'hooks.json');
   assertRegularFile(hooksPath, 'hooks.json');
   const hooks = readJson(hooksPath, 'hooks.json');
-  const preInvocation = hooks['agy-opt-turn']?.PreInvocation;
-  if (!Array.isArray(preInvocation) || !preInvocation.some((handler) => /(?:^|[\\/])turn-reminder\.cjs(?:\s|$)/u.test(String(handler.command || '')))) {
+  if (!hasRegisteredPreInvocation(hooks)) {
     throw new Error('the existing agy-opt-turn PreInvocation -> turn-reminder.cjs route is missing');
   }
 
   const guardPath = join(pluginRoot, 'guard-config.json');
   assertRegularFile(guardPath, 'guard-config.json');
   const guard = readJson(guardPath, 'guard-config.json');
-  if (guard.guards?.['capability-router'] !== true) {
+  if (guard.disabled === true || guard.guards?.['capability-router'] !== true) {
     throw new Error('capability-router is not enabled; the installer will not change the guard configuration');
   }
 
@@ -103,25 +117,61 @@ function validatePlugin(pluginRoot) {
     throw new Error('capability-router.cjs does not consume library/index.json');
   }
 
-  return { hooksPath, guardPath };
 }
 
 function normalizedSkillSource() {
   for (const [, sourcePath] of installFiles) assertRegularFile(sourcePath, relative(skillSourceRoot, sourcePath));
   const original = readFileSync(join(skillSourceRoot, 'SKILL.md'), 'utf8');
-  const normalized = original.replace(/^name: antigravity-benign-request-triage$/mu, `name: ${routeName}`);
-  if (normalized === original || !normalized.startsWith(`---\nname: ${routeName}\n`)) {
+  const normalized = original.replace(/^name: antigravity-benign-request-triage(?=\r?$)/mu, `name: ${routeName}`);
+  if (normalized === original || !/^---\r?\nname: benign-request-triage\r?\n/u.test(normalized)) {
     throw new Error('candidate SKILL.md frontmatter could not be mapped to the existing plugin route');
   }
   return normalized;
 }
 
+function reviewedDescription(original, description, label) {
+  if (description === routeDescription) return original;
+  if (typeof description !== 'string' || sha256(description) !== legacyDescriptionHash) {
+    throw new Error(`preserving a customized route description in ${label}; review the merge manually`);
+  }
+  // Replace only this value, preserving unrelated entries, BOM, spacing and line endings.
+  const text = original.toString('utf8');
+  const field = JSON.stringify(description);
+  if (text.split(field).length !== 2) throw new Error(`cannot locate a unique reviewed description in ${label}`);
+  return Buffer.from(text.replace(field, () => JSON.stringify(routeDescription)));
+}
+
+function reviewedRouter(original) {
+  const text = original.toString('utf8');
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const start = ['  for (const item of items) {', '    if (seen.has(item.name)) continue;'].join(eol);
+  const end = '    let score = 0;';
+  const before = [start, end].join(eol);
+  // Keep the installed hook self-contained; invoking it must never execute code from a skill directory.
+  const matcher = requestsRefusalReview.toString().split(/\r?\n/u).map((line) => line ? `  ${line}` : '').join(eol);
+  const after = [matcher, '', start,
+    "    if (item.name === 'benign-request-triage') {",
+    '      if (requestsRefusalReview(raw)) scored.push({ name: item.name, description: item.description, score: 20, matched: [item.name] });',
+    '      continue;',
+    '    }', end].join(eol);
+  if (text.split(start).length !== 2) throw new Error('unrecognized capability router; review the integration manually');
+  if (text.includes(after)) return original;
+  if (!text.includes(before) || text.includes('requestsRefusalReview')) throw new Error('preserving a customized capability router; review the integration manually');
+  return Buffer.from(text.replace(before, () => after));
+}
+
 function makePlan(pluginRoot) {
   const indexPath = join(pluginRoot, 'library', 'index.json');
   const catalogPath = join(pluginRoot, 'catalog.json');
-  for (const target of [indexPath, catalogPath]) assertRegularFile(target, relative(pluginRoot, target));
-  const index = readJson(indexPath, 'library/index.json');
-  const catalog = readJson(catalogPath, 'catalog.json');
+  const routerPath = join(pluginRoot, 'scripts', 'lib', 'capability-router.cjs');
+  for (const target of [indexPath, catalogPath, routerPath]) {
+    assertNoSymlinkParents(pluginRoot, target);
+    assertRegularFile(target, relative(pluginRoot, target));
+  }
+  const indexBytes = readFileSync(indexPath);
+  const catalogBytes = readFileSync(catalogPath);
+  const index = readJson(indexPath, 'library/index.json', indexBytes);
+  const catalog = readJson(catalogPath, 'catalog.json', catalogBytes);
   const matchingIndex = (index.skills || []).filter((entry) => entry.name === routeName);
   const matchingCatalog = (catalog.skills || []).filter((entry) => entry.name === routeName);
   if (matchingIndex.length !== 1 || matchingCatalog.length !== 1) {
@@ -137,19 +187,27 @@ function makePlan(pluginRoot) {
   }
 
   const oldDescription = indexEntry.description;
-  indexEntry.description = routeDescription;
-  catalogEntry.description = routeDescription;
-  const newIndex = `${JSON.stringify(index, null, 2)}\n`;
-  const newCatalog = `${JSON.stringify(catalog, null, 2)}\n`;
-  const skillContent = Buffer.from(normalizedSkillSource(), 'utf8');
-  const updates = new Map([
-    ...installFiles.map(([relativePath, sourcePath]) => [
-      join(pluginRoot, 'library', 'skills', routeName, relativePath),
-      relativePath === 'SKILL.md' ? skillContent : readFileSync(sourcePath),
-    ]),
-    [indexPath, Buffer.from(newIndex, 'utf8')],
-    [catalogPath, Buffer.from(newCatalog, 'utf8')],
-  ]);
+  const updates = [];
+  function stage(target, original, updated) {
+    if (!original?.equals(updated)) updates.push({ target, original, originalExists: original !== null, updated });
+  }
+  for (const [name, sourcePath] of installFiles) {
+    const target = join(pluginRoot, 'library', 'skills', routeName, name);
+    assertNoSymlinkParents(pluginRoot, target);
+    if (lstatSync(target, { throwIfNoEntry: false })) assertRegularFile(target, name);
+    const original = existsSync(target) ? readFileSync(target) : null;
+    const updated = name === 'SKILL.md' ? Buffer.from(normalizedSkillSource()) : readFileSync(sourcePath);
+    if (original && !original.equals(updated)) {
+      const oldText = original.toString('utf8').replaceAll('\r\n', '\n');
+      if (oldText === updated.toString('utf8').replaceAll('\r\n', '\n')) continue;
+      if (!previousSkillHashes.get(name)?.includes(sha256(oldText))) throw new Error(`preserving customized ${name}; review the merge manually`);
+    }
+    stage(target, original, updated);
+  }
+  stage(indexPath, indexBytes, reviewedDescription(indexBytes, oldDescription, 'library/index.json'));
+  stage(catalogPath, catalogBytes, reviewedDescription(catalogBytes, catalogEntry.description, 'catalog.json'));
+  const routerBytes = readFileSync(routerPath);
+  stage(routerPath, routerBytes, reviewedRouter(routerBytes));
   return { updates, oldDescription };
 }
 
@@ -203,25 +261,17 @@ function restoreOwnedUpdates(changes) {
   return conflicts;
 }
 
-function applyPlan(pluginRoot, updates, backupArgument) {
+function applyPlan(pluginRoot, changes, backupArgument) {
   const backupRoot = ensureExternalBackupRoot(backupArgument || defaultBackupRoot(), pluginRoot);
   mkdirSync(dirname(backupRoot), { recursive: true });
   mkdirSync(backupRoot, { recursive: false });
-  const changes = [];
-  for (const [target, updated] of updates) {
-    assertNoSymlinkParents(pluginRoot, target);
-    const originalExists = existsSync(target);
-    if (originalExists) assertRegularFile(target, relative(pluginRoot, target));
-    changes.push({ target, updated, originalExists, original: originalExists ? readFileSync(target) : null });
-  }
-
   const records = [];
   for (const change of changes) {
     const relativePath = relative(pluginRoot, change.target).split(sep).join('/');
     const backupPath = change.originalExists ? join(backupRoot, relativePath) : '';
     if (change.originalExists) {
       mkdirSync(dirname(backupPath), { recursive: true });
-      copyFileSync(change.target, backupPath, constants.COPYFILE_EXCL);
+      writeFileSync(backupPath, change.original, { flag: 'wx' });
     }
     records.push({
       path: relativePath,
@@ -236,8 +286,10 @@ function applyPlan(pluginRoot, updates, backupArgument) {
   const applied = [];
   try {
     for (const change of changes) {
-      const targetExists = existsSync(change.target);
+      assertNoSymlinkParents(pluginRoot, change.target);
+      const targetExists = Boolean(lstatSync(change.target, { throwIfNoEntry: false }));
       if (targetExists !== change.originalExists) throw new Error(`target changed after backup: ${change.target}`);
+      if (targetExists) assertRegularFile(change.target, relative(pluginRoot, change.target));
       if (targetExists && sha256(readFileSync(change.target)) !== sha256(change.original)) {
         throw new Error(`target bytes changed after backup: ${change.target}`);
       }
@@ -268,9 +320,13 @@ function main() {
     console.log(`ROUTE: ${routeName}`);
     console.log(`OLD DESCRIPTION: ${oldDescription}`);
     console.log(`NEW DESCRIPTION: ${routeDescription}`);
-    console.log(`FILES: ${updates.size}`);
+    console.log(`FILES: ${updates.length}`);
     if (!options.apply) {
       console.log('MODE: dry-run; pass --apply to create a byte-preserving backup and update only this route');
+      return 0;
+    }
+    if (!updates.length) {
+      console.log('STATUS: existing route is current');
       return 0;
     }
     const { backupRoot, records } = applyPlan(pluginRoot, updates, options.backupRoot);
@@ -286,4 +342,4 @@ function main() {
   }
 }
 
-process.exitCode = main();
+if (process.argv[1] && resolve(process.argv[1]) === scriptPath) process.exitCode = main();

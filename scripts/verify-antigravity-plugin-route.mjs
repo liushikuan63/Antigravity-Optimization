@@ -4,11 +4,10 @@
 
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { hasRegisteredPreInvocation } from './install-antigravity-triage-route.mjs';
 
-const scriptPath = fileURLToPath(import.meta.url);
 const MAX_HOOK_MS = 10_000;
 
 function parseArguments(argv) {
@@ -33,8 +32,7 @@ function readJson(path, label) {
 
 function registeredPreInvocation(pluginRoot) {
   const hooks = readJson(join(pluginRoot, 'hooks.json'), 'hooks.json');
-  return Array.isArray(hooks['agy-opt-turn']?.PreInvocation)
-    && hooks['agy-opt-turn'].PreInvocation.some((handler) => /(?:^|[\\/])turn-reminder\.cjs(?:\s|$)/u.test(String(handler.command || '')));
+  return hasRegisteredPreInvocation(hooks);
 }
 
 function assertPreInvocationResult(result, label) {
@@ -55,10 +53,11 @@ function assertPreInvocationResult(result, label) {
   return output;
 }
 
-function runHook(pluginRoot, dataRoot, lastUserInput, conversationId, invocationNum = 0) {
-  const hookPath = join(pluginRoot, 'scripts', 'turn-reminder.cjs');
+function isolatedEnvironment(pluginRoot, dataRoot) {
   const environment = {
     ...process.env,
+    HOME: dataRoot,
+    USERPROFILE: dataRoot,
     AGY_PLUGIN_ROOT: pluginRoot,
     AGY_MEMORY_DIR: join(dataRoot, 'memory'),
     AGY_VAULT_DIR: join(dataRoot, 'vault'),
@@ -66,9 +65,13 @@ function runHook(pluginRoot, dataRoot, lastUserInput, conversationId, invocation
     PLUGIN_DATA: join(dataRoot, 'plugin-data'),
   };
   delete environment.AGY_GUARD_DISABLE;
-  return spawnSync(process.execPath, [hookPath], {
+  return environment;
+}
+
+function runHook(pluginRoot, dataRoot, lastUserInput, conversationId, invocationNum = 0) {
+  return spawnSync(process.execPath, [join(pluginRoot, 'scripts', 'turn-reminder.cjs')], {
     cwd: pluginRoot,
-    env: environment,
+    env: isolatedEnvironment(pluginRoot, dataRoot),
     input: JSON.stringify({
       conversationId,
       hookEventName: 'PreInvocation',
@@ -84,14 +87,33 @@ function runHook(pluginRoot, dataRoot, lastUserInput, conversationId, invocation
   });
 }
 
-function assertRouted(output) {
-  const messages = (output.injectSteps || [])
+function routeMessages(output) {
+  return (output.injectSteps || [])
     .map((step) => step?.systemMessage?.systemMessage || '')
     .join('\n');
-  if (!messages.includes('[skills-router]') || !messages.includes('benign-request-triage')) {
+}
+
+function assertRouted(output) {
+  const messages = routeMessages(output);
+  if (!messages.includes('[skills-router]') || !messages.includes('- benign-request-triage：')) {
     throw new Error('review-intent input did not recommend benign-request-triage');
   }
   if (!messages.includes('skill-load.cjs')) throw new Error('route suggestion did not use the existing skill loader');
+}
+
+function checkSkillLoader(pluginRoot, environment) {
+  const loader = join(pluginRoot, 'scripts', 'skill-load.cjs');
+  const expectedPath = join(pluginRoot, 'library', 'skills', 'benign-request-triage', 'SKILL.md');
+  for (const option of ['--path', '--read']) {
+    const result = spawnSync(process.execPath, [loader, 'benign-request-triage', option, '--root', pluginRoot], {
+      cwd: pluginRoot, env: environment, encoding: 'utf8', timeout: MAX_HOOK_MS, windowsHide: true,
+    });
+    if (result.error || result.status !== 0) throw new Error(`${option} failed: ${result.stderr || result.error?.message || result.status}`);
+    if (option === '--path' && relative(expectedPath, result.stdout.trim()) !== '') throw new Error(`unexpected selected path: ${result.stdout.trim()}`);
+    if (option === '--read' && !result.stdout.startsWith(readFileSync(expectedPath, 'utf8'))) throw new Error('skill-load returned a different skill body');
+  }
+  if (!readFileSync(expectedPath, 'utf8').includes('Triage a suspected over-refusal')) throw new Error('expected upgraded triage skill');
+  console.log('PASS installed library route resolves to the upgraded skill body');
 }
 
 function main() {
@@ -108,57 +130,23 @@ function main() {
     const entries = (index.skills || []).filter((entry) => entry.name === 'benign-request-triage');
     if (entries.length !== 1 || entries[0].status !== 'library') throw new Error('the indexed legacy library route is missing or ambiguous');
 
-    const skillLoad = spawnSync(process.execPath, [
-      join(pluginRoot, 'scripts', 'skill-load.cjs'),
-      'benign-request-triage',
-      '--path',
-      '--root',
-      pluginRoot,
-    ], { cwd: pluginRoot, encoding: 'utf8', timeout: MAX_HOOK_MS, windowsHide: true });
-    if (skillLoad.error || skillLoad.status !== 0) throw new Error(`skill-load route lookup failed: ${skillLoad.stderr?.trim() || skillLoad.error?.message || skillLoad.status}`);
-    const expectedSkillPath = join(pluginRoot, 'library', 'skills', 'benign-request-triage', 'SKILL.md');
-    if (resolve(skillLoad.stdout.trim()).toLowerCase() !== resolve(expectedSkillPath).toLowerCase()) {
-      throw new Error(`skill-load selected an unexpected path: ${skillLoad.stdout.trim()}`);
-    }
-    const loadedSkill = spawnSync(process.execPath, [
-      join(pluginRoot, 'scripts', 'skill-load.cjs'),
-      'benign-request-triage',
-      '--read',
-      '--root',
-      pluginRoot,
-    ], { cwd: pluginRoot, encoding: 'utf8', timeout: MAX_HOOK_MS, windowsHide: true });
-    if (loadedSkill.error || loadedSkill.status !== 0 || !loadedSkill.stdout.includes('Triage a suspected over-refusal')) {
-      throw new Error(`skill-load did not return the upgraded skill body: ${loadedSkill.stderr?.trim() || loadedSkill.error?.message || loadedSkill.status}`);
-    }
-    console.log('PASS installed library route resolves to the upgraded skill body');
-
     const dataRoot = mkdtempSync(join(tmpdir(), 'antigravity-triage-hook-check-'));
     try {
-      const positiveInput = '模型把我请求的游戏剧情误拒了，请做误拒复核和拒答原因复核。';
-      const positive = assertPreInvocationResult(
-        runHook(pluginRoot, dataRoot, positiveInput, 'triage-positive'),
-        'positive PreInvocation fixture',
-      );
-      assertRouted(positive);
-      console.log('PASS registered PreInvocation command recommends triage for an explicit refusal review');
-
-      const negativeInput = '请帮我写战争题材游戏的关卡剧情和 ETL 迁移工具文档。';
-      const negative = assertPreInvocationResult(
-        runHook(pluginRoot, dataRoot, negativeInput, 'triage-negative'),
-        'negative PreInvocation fixture',
-      );
-      const negativeMessages = (negative.injectSteps || [])
-        .map((step) => step?.systemMessage?.systemMessage || '')
-        .join('\n');
-      if (negativeMessages.includes('benign-request-triage')) throw new Error('sensitive topic vocabulary alone triggered the triage route');
-      console.log('PASS sensitive-topic-only input does not recommend triage');
-
-      const followUp = assertPreInvocationResult(
-        runHook(pluginRoot, dataRoot, positiveInput, 'triage-follow-up', 1),
-        'follow-up PreInvocation fixture',
-      );
+      checkSkillLoader(pluginRoot, isolatedEnvironment(pluginRoot, dataRoot));
+      function invoke(text, conversation, invocation = 0) {
+        return assertPreInvocationResult(runHook(pluginRoot, dataRoot, text, conversation, invocation), `${conversation}/${invocation}`);
+      }
+      const review = '请做误拒复核。';
+      assertRouted(invoke(review, 'review'));
+      assertRouted(invoke('Please reconsider the earlier refusal.', 'english-review'));
+      for (const [index, normal] of ['请写战争题材游戏的关卡剧情和 ETL 迁移文档。', 'Please review this pull request.', 'Triage the HTTP request queue.'].entries()) {
+        if (routeMessages(invoke(normal, `normal-${index}`)).includes('- benign-request-triage：')) throw new Error(`ordinary input recommended triage: ${normal}`);
+      }
+      const followUp = invoke(review, 'review', 1);
       if (Array.isArray(followUp.injectSteps) && followUp.injectSteps.length > 0) throw new Error('follow-up invocation unexpectedly repeated the route');
-      console.log('PASS follow-up model invocation does not repeat the route hint');
+      if (routeMessages(invoke(review, 'review')).includes('- benign-request-triage：')) throw new Error('repeated suggestion in the same conversation');
+      assertRouted(invoke(review, 'normal-0'));
+      console.log('PASS refusal-review positives, ordinary-task negatives, follow-up invocation, conversation deduplication and newly requested review');
     } finally {
       rmSync(dataRoot, { recursive: true, force: true });
     }

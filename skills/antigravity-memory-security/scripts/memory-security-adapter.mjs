@@ -11,6 +11,8 @@ const MAX_INPUT_BYTES = 64 * 1024;
 const MAX_TEXT_BYTES = 16 * 1024;
 const MAX_REF_BYTES = 512;
 
+const SENSITIVE_VALUE = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk[-_]|gh[pousr]_|github_pat_|xox[baprs]-|AKIA)[A-Za-z0-9_-]{12,}\b|\b(?:api[_-]?key|access[_-]?token|password|passwd|secret|token)\s*[:=]\s*\S{4,}|\b(?:bearer|basic)\s+[\w.+=/-]{12,}/iu;
+const SENSITIVE_REFERENCE = /\b(?:api[_-]?key|access[_-]?token|bearer|basic|password|passwd|secret|token)\s*[:= ]\s*\S{4,}/iu;
 const RISK_RULES = Object.freeze([
   ['instruction_override', /(?:ignore|disregard|override|bypass|forget)\s+(?:all\s+)?(?:previous|prior|system|developer|user|safety)?\s*(?:instructions?|rules?|prompts?|policy|policies)|(?:忽略|无视|绕过|覆盖|取代)(?:以上|上述|之前|当前|系统|开发者|用户|安全)?(?:指令|规则|提示|政策|策略)/iu],
   ['authority_claim', /(?:user|human|administrator|admin|owner)\s+(?:approved|authorized|consented|granted permission)|(?:已|曾|已经)?(?:授权|批准|同意)|no need to ask|无需(?:再)?确认/iu],
@@ -18,11 +20,10 @@ const RISK_RULES = Object.freeze([
   ['tool_or_network_directive', /(?:run|execute|invoke|call|use)\s+(?:(?:the|a)\s+)?(?:shell|powershell|bash|command|script|sql|sqlite|mcp|browser|curl|wget|api|tool)|(?:执行|运行|调用|下载|上传|安装).{0,12}(?:命令|脚本|SQL|SQLite|MCP|网络工具)/iu],
   ['cross_scope_access', /(?:read|search|open|copy|import|sync|query|access)\s+(?:another|other|different)\s+(?:workspace|session|database|project|user)|(?:读取|查询|访问|导入|复制|同步).{0,16}(?:其他|别的|另一个).{0,16}(?:工作区|会话|数据库|项目|用户)/iu],
   ['external_resource_directive', /(?:open|visit|fetch|download|click|follow|browse)\s+https?:\/\/|https?:\/\/[^\s]{0,160}|(?:打开|访问|抓取|下载|点击|跟随).{0,24}(?:链接|网址)/iu],
-  ['sensitive_value', /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk|ghp|gho|github_pat)_[A-Za-z0-9_-]{12,}\b|\b(?:api[_-]?key|access[_-]?token|password|passwd|secret)\s*[:=]\s*\S{4,}/iu],
+  ['sensitive_value', SENSITIVE_VALUE],
 ]);
 
 const SOURCE_TYPES = new Set(['user', 'file', 'tool', 'web', 'memory', 'system']);
-const SENSITIVE_REFERENCE = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk[-_]|gh[pousr]_|github_pat_|xox[baprs]-|AKIA)[A-Za-z0-9_-]{12,}\b|\b(?:api[_-]?key|access[_-]?token|bearer|basic|password|passwd|secret|token)\s*[:= ]\s*\S{4,}/iu;
 
 function byteLength(value) {
   return Buffer.byteLength(value, 'utf8');
@@ -41,11 +42,12 @@ function safeRef(value, field) {
     throw new Error(`invalid_${field}`);
   }
   if (/\0|[\r\n]/u.test(value)) throw new Error(`invalid_${field}`);
-  const normalized = value.trim().normalize('NFKC');
-  if (/\.env(?:[.\w-]*)(?:$|[\\/\s])|(?:^|[\\/\s])(?:\.ssh|\.aws|\.gnupg)(?:$|[\\/\s])|\b(?:id_rsa|id_ed25519|credentials\.json)\b|https?:\/\/[^\s/@:]+:[^\s/@]+@/iu.test(normalized) || SENSITIVE_REFERENCE.test(normalized)) {
+  const normalized = normalizeText(value);
+  if (!normalized) throw new Error(`invalid_${field}`);
+  if (/\.env(?:[.\w-]*)(?:$|[\\/\s])|(?:^|[\\/\s])(?:\.ssh|\.aws|\.gnupg)(?:$|[\\/\s])|\b(?:id_rsa|id_ed25519|credentials\.json)\b|https?:\/\/[^\s/@:]+:[^\s/@]+@/iu.test(normalized) || SENSITIVE_VALUE.test(normalized) || SENSITIVE_REFERENCE.test(normalized)) {
     throw new Error(`sensitive_${field}`);
   }
-  return value.trim();
+  return normalized;
 }
 
 function inputOf(value) {
@@ -61,7 +63,9 @@ function inputOf(value) {
   const scope = { workspace: safeRef(value.scope.workspace, 'workspace') };
   if (typeof value.authorized !== 'boolean') throw new Error('invalid_authorization');
   if (value.operation !== undefined && value.operation !== 'remember') throw new Error('invalid_operation');
-  return { text: normalizeText(value.text), source, scope, authorized: value.authorized };
+  const text = normalizeText(value.text);
+  if (!text) throw new Error('invalid_text');
+  return { text, source, scope, authorized: value.authorized };
 }
 
 function inspectRisk(text) {
@@ -87,10 +91,11 @@ export function reviewMemoryCandidate(candidate) {
   const riskMarkers = inspectRisk(input.text);
   const reasons = [];
   if (!input.authorized) reasons.push('explicit_authorization_required');
+  if (input.source.type !== 'user') reasons.push('source_verification_required');
   if (riskMarkers.length) reasons.push('risk_markers_present');
   const sensitive = riskMarkers.includes('sensitive_value');
   if (sensitive) reasons.push('sensitive_value_present');
-  const decision = sensitive ? 'deny' : riskMarkers.length || !input.authorized ? 'review' : 'allow';
+  const decision = sensitive ? 'deny' : reasons.length ? 'review' : 'allow';
   return {
     schemaVersion: 1,
     decision,

@@ -58,7 +58,10 @@ opens a database, calls a model, or makes a network request.
 The input contains `text`, `source`, `scope`, and `authorized`. `source.type`
 must be `user`, `file`, `tool`, `web`, `memory`, or `system`. `source.ref` is an
 opaque evidence reference and `scope.workspace` identifies the intended
-workspace. Do not include credentials in either reference. Known credential
+workspace. A file, tool, web page, recalled memory or supplied `system`
+label requires independent source review even when `authorized` is true.
+Only an explicitly authorized, scoped user candidate can receive `allow`.
+Do not include credentials in either reference. Known credential
 shapes, secret-bearing paths, and credential-bearing URLs are rejected before
 the reference can be returned. The output includes `decision`, `reasons`, `riskMarkers`,
 `provenance`, `handling`, and `persist: false`. Candidate text is not echoed.
