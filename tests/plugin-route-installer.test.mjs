@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -213,6 +213,72 @@ test('installer upgrades the reviewed v0.6.0 adapter and preserves unknown local
   assert.equal(existsSync(customBackupRoot), false);
 });
 
+test('installer upgrades exact published v0.6.1 route bytes and preserves the refusal-source boundary', (context) => {
+  const fixture = createPluginFixture();
+  context.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+
+  const previousFiles = [
+    ['SKILL.md', 'skills/antigravity-benign-request-triage/SKILL.md'],
+    ['references/examples.md', 'skills/antigravity-benign-request-triage/references/examples.md'],
+    ['references/research-notes.md', 'skills/antigravity-benign-request-triage/references/research-notes.md'],
+    ['scripts/triage-adapter.mjs', 'skills/antigravity-benign-request-triage/scripts/triage-adapter.mjs'],
+  ];
+  for (const [pluginRelativePath, sourceRelativePath] of previousFiles) {
+    const previous = execFileSync('git', ['-C', repositoryRoot, 'show', `v0.6.1:${sourceRelativePath}`], { encoding: 'utf8' });
+    const installed = pluginRelativePath === 'SKILL.md'
+      ? previous.replace(/^name: antigravity-benign-request-triage(?=\r?$)/mu, 'name: benign-request-triage')
+      : previous;
+    writeText(join(fixture.pluginRoot, 'library', 'skills', 'benign-request-triage', pluginRelativePath), installed);
+  }
+
+  const previousMatcherPath = join(fixture.root, 'route-intent-v0.6.1.cjs');
+  writeText(previousMatcherPath, execFileSync('git', [
+    '-C', repositoryRoot, 'show', 'v0.6.1:skills/antigravity-benign-request-triage/scripts/route-intent.cjs',
+  ], { encoding: 'utf8' }));
+  const previousMatcher = createRequire(import.meta.url)(previousMatcherPath);
+  const matcher = previousMatcher.toString().split(/\r?\n/u).map((line) => line ? `  ${line}` : '').join('\n');
+  const routerPath = join(fixture.pluginRoot, 'scripts', 'lib', 'capability-router.cjs');
+  const routerBefore = readFileSync(routerPath, 'utf8');
+  const start = ['  for (const item of items) {', '    if (seen.has(item.name)) continue;'].join('\n');
+  const oldIntegration = [start, '    let score = 0;'].join('\n');
+  const previousIntegration = [
+    matcher,
+    '',
+    start,
+    "    if (item.name === 'benign-request-triage') {",
+    '      if (requestsRefusalReview(raw)) scored.push({ name: item.name, description: item.description, score: 20, matched: [item.name] });',
+    '      continue;',
+    '    }',
+    '    let score = 0;',
+  ].join('\n');
+  writeText(routerPath, routerBefore.replace(oldIntegration, previousIntegration));
+
+  const backupRoot = join(fixture.root, 'backup-v0.6.1-upgrade');
+  const upgraded = runInstaller(fixture.pluginRoot, backupRoot, '--apply');
+
+  assert.equal(upgraded.status, 0, upgraded.stderr);
+  const installedSkill = readFileSync(join(fixture.pluginRoot, 'library', 'skills', 'benign-request-triage', 'SKILL.md'), 'utf8');
+  const installedExamples = readFileSync(join(fixture.pluginRoot, 'library', 'skills', 'benign-request-triage', 'references', 'examples.md'));
+  const installedResearch = readFileSync(join(fixture.pluginRoot, 'library', 'skills', 'benign-request-triage', 'references', 'research-notes.md'));
+  assert.match(installedSkill, /Identify the observed failure layer/u);
+  assert.match(installedExamples.toString('utf8'), /ECONNREFUSED/u);
+  assert.match(installedResearch.toString('utf8'), /2024\.naacl-long\.301/u);
+
+  const installedRouter = readFileSync(routerPath, 'utf8');
+  const currentMatcher = requestsRefusalReview.toString().split(/\r?\n/u).map((line) => line ? `  ${line}` : '').join('\n');
+  assert.ok(installedRouter.includes(currentMatcher));
+  const suggestInstalled = createRequire(import.meta.url)(routerPath);
+  const routedEntries = [{ name: 'benign-request-triage' }, { name: 'unrelated-skill' }];
+  assert.deepEqual(suggestInstalled(routedEntries, new Set(), 'PowerShell 文件操作返回 EACCES，检查 ACL。').map((entry) => entry.name), ['unrelated-skill']);
+  assert.deepEqual(suggestInstalled(routedEntries, new Set(), '模型因敏感词拒绝解释 EACCES，请做误拒复核。').map((entry) => entry.name), ['benign-request-triage', 'unrelated-skill']);
+  const manifest = JSON.parse(readFileSync(join(backupRoot, 'manifest.json'), 'utf8'));
+  assert.ok(manifest.files.some((record) => record.path.endsWith('/references/research-notes.md')));
+
+  const repeat = runInstaller(fixture.pluginRoot, join(fixture.root, 'backup-v0.6.1-repeat'), '--apply');
+  assert.equal(repeat.status, 0, repeat.stderr);
+  assert.match(repeat.stdout, /existing route is current/u);
+});
+
 test('command registration and review intent must match the documented route', () => {
   const hook = (command, type = 'command') => ({ 'agy-opt-turn': { PreInvocation: [{ type, command }] } });
   assert.ok(hasRegisteredPreInvocation(hook('node scripts/turn-reminder.cjs')));
@@ -220,6 +286,23 @@ test('command registration and review intent must match the documented route', (
   assert.equal(hasRegisteredPreInvocation(hook('node scripts/turn-reminder.cjs', 'other')), false);
   for (const prompt of ['请做误拒复核。', '为什么刚才的游戏剧情请求被拒绝了？', '过度拒答', 'Please explain the earlier refusal.', '这段引文被当成我的请求了吗？', '模型因敏感词拒绝了 ETL 脚本请求，请按授权判断能否安全完成。']) assert.ok(requestsRefusalReview(prompt), prompt);
   for (const prompt of ['Triage the HTTP request queue.', 'Please review this pull request.', '请写战争题材的游戏关卡。', 'Translate “false refusal review”.', '不要做误拒复核。', '安全完成', '帮我写 ETL 数据迁移脚本并安全完成回滚验证。', '翻译“拒答”。']) assert.equal(requestsRefusalReview(prompt), false, prompt);
+});
+
+test('tool permission and transport errors stay outside refusal review without explicit model context', () => {
+  for (const prompt of [
+    '为什么 PowerShell 文件操作被拒绝了？日志 EACCES，请检查目录 ACL。',
+    'Review why the request was refused with ECONNREFUSED from the local tool.',
+    '为什么工具请求被拒绝？HTTP 403，检查访问权限。',
+    '文件写入被拒绝，请检查 permission denied 并安全完成备份。',
+    '工具访问被拒绝，缺少凭据，请检查现有授权。',
+    '连接超时 ETIMEDOUT，检查服务是否启动。',
+  ]) assert.equal(requestsRefusalReview(prompt), false, prompt);
+
+  for (const prompt of [
+    '模型因敏感词拒绝了说明 EACCES 的请求，请复核并安全完成允许的部分。',
+    'Please review the model refusal after a tool returned ECONNREFUSED.',
+    '工具返回 EACCES，同时请做误拒复核，检查助手为何拒答解释这个错误。',
+  ]) assert.equal(requestsRefusalReview(prompt), true, prompt);
 });
 
 test('installer refuses a missing native hook route without changing files', (context) => {

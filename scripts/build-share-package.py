@@ -14,13 +14,20 @@ import zipfile
 from pathlib import Path
 
 
-VERSION = "v0.6.1"
+VERSION = "v0.6.2"
 ARCHIVE_ROOT = f"antigravity-optimization-skills-{VERSION}"
 ARCHIVE_TIMESTAMP = (2026, 1, 1, 0, 0, 0)
+QODER_REPOSITORY = "https://github.com/liushikuan63/Qoder-Optimization"
+QODER_VERSION = "v0.4.2"
+QODER_COMMIT = "e01e633f481d37d1da8fe5011017ec417172ebf9"
+QODER_CORE_ARTIFACT_NAME = "Qoder-Optimization-0.4.2.zip"
+QODER_CORE_ARTIFACT_SHA256 = "b0553de4ea4d48de5c6f6be2a5c0de15ea83fdd39bdd7e84bcab6d8707fdd08c"
+QODER_RELEASE_URL = f"{QODER_REPOSITORY}/releases/tag/{QODER_VERSION}"
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_ROOT_FILES = (
     Path("README.md"),
     Path("CHANGELOG.md"),
+    Path("SOURCE-PINS.json"),
     Path("LICENSE"),
     Path("notices/LICENSE-pstack.txt"),
     Path("notices/LICENSE-Qoder-Optimization.txt"),
@@ -78,6 +85,52 @@ def source_metadata() -> dict[str, object]:
     return {"sourceHead": head, "sourceWorkingTreeDirty": dirty}
 
 
+def validate_source_pins(pins: object) -> dict[str, object]:
+    if not isinstance(pins, dict):
+        raise ValueError("source pins do not match the supported format")
+    upstream = pins.get("qoderOptimization")
+    if pins.get("formatVersion") != 1 or not isinstance(upstream, dict):
+        raise ValueError("source pins do not match the supported format")
+    if upstream.get("repository") != QODER_REPOSITORY:
+        raise ValueError("Qoder source repository does not match the reviewed source")
+    if upstream.get("version") != QODER_VERSION:
+        raise ValueError(f"Qoder source version must be {QODER_VERSION}")
+    if upstream.get("tag") != upstream.get("version"):
+        raise ValueError("Qoder source tag must match the pinned version")
+
+    if upstream.get("status") != "pinned":
+        raise ValueError(f"Qoder {QODER_VERSION} source commit and core artifact must be pinned")
+    if upstream.get("commit") != QODER_COMMIT:
+        raise ValueError(f"Qoder {QODER_VERSION} source commit does not match the reviewed pin")
+
+    artifact = upstream.get("coreArtifact")
+    if not isinstance(artifact, dict) or artifact.get("name") != QODER_CORE_ARTIFACT_NAME:
+        raise ValueError(f"Qoder {QODER_VERSION} core artifact name does not match the pinned version")
+    if artifact.get("sha256") != QODER_CORE_ARTIFACT_SHA256:
+        raise ValueError(f"Qoder {QODER_VERSION} core artifact SHA-256 does not match the reviewed pin")
+
+    verification = upstream.get("releaseVerification")
+    if not isinstance(verification, dict) or verification.get("status") not in {"pending", "verified"}:
+        raise ValueError(f"Qoder {QODER_VERSION} release verification status is invalid")
+    if verification["status"] == "pending" and (verification.get("url") is not None or verification.get("verifiedAt") is not None):
+        raise ValueError("pending Qoder release verification cannot include publication evidence")
+    if verification["status"] == "verified" and (
+        verification.get("url") != QODER_RELEASE_URL
+        or not isinstance(verification.get("verifiedAt"), str)
+        or not verification["verifiedAt"].strip()
+    ):
+        raise ValueError("verified Qoder release must include its exact public release URL and verification time")
+    return pins
+
+
+def read_source_pins() -> dict[str, object]:
+    try:
+        pins = json.loads((REPOSITORY_ROOT / "SOURCE-PINS.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError(f"source pins are missing or invalid: {error}") from error
+    return validate_source_pins(pins)
+
+
 def make_zip_info(archive_path: str) -> zipfile.ZipInfo:
     info = zipfile.ZipInfo(archive_path, date_time=ARCHIVE_TIMESTAMP)
     info.compress_type = zipfile.ZIP_DEFLATED
@@ -132,6 +185,10 @@ def build_package(output_argument: str, force: bool = False, release: bool = Fal
         )
 
     package_paths = collect_package_files()
+    pins = read_source_pins()
+    upstream = pins["qoderOptimization"]
+    if release and upstream["releaseVerification"]["status"] != "verified":
+        raise ValueError("release archives require verified public Qoder v0.4.2 release assets")
     metadata = source_metadata()
     if release and (metadata["sourceWorkingTreeDirty"] or metadata["sourceHead"] == "unknown"):
         raise ValueError("release archives require a clean source checkout and a known commit")
@@ -156,6 +213,7 @@ def build_package(output_argument: str, force: bool = False, release: bool = Fal
         "formatVersion": 1,
         "version": VERSION,
         "candidate": not release,
+        "sourcePins": pins,
         **metadata,
         "files": file_records,
     }

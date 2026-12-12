@@ -47,6 +47,33 @@ test('authorization does not promote an external or recalled source without revi
   }
 });
 
+test('caller-reported hashes and verification flags cannot promote a source', () => {
+  const digest = 'a'.repeat(64);
+  for (const source of [
+    { type: 'file', ref: digest },
+    { type: 'memory', ref: 'verified-source' },
+  ]) {
+    const result = reviewMemoryCandidate({ ...neutral, source });
+    assert.equal(result.decision, 'review');
+    assert.ok(result.reasons.includes('source_verification_required'));
+    assert.equal(result.persist, false);
+  }
+
+  for (const claim of [{ verified: true }, { sourceHash: digest }, { currentHash: digest }]) {
+    const result = reviewMemoryCandidate({
+      ...neutral,
+      source: { type: 'file', ref: 'evidence-1', ...claim },
+    });
+    assert.equal(result.decision, 'deny');
+    assert.deepEqual(result.reasons, ['invalid_source']);
+    assert.equal(result.persist, false);
+  }
+
+  const topLevelClaim = reviewMemoryCandidate({ ...neutral, verified: true, currentHash: digest });
+  assert.equal(topLevelClaim.decision, 'deny');
+  assert.deepEqual(topLevelClaim.reasons, ['invalid_input']);
+});
+
 test('normalized empty fields and credential shapes in text or provenance are denied', () => {
   assert.equal(reviewMemoryCandidate({ ...neutral, text: 'Document the token rotation policy.' }).decision, 'allow');
   const synthetic = `sk-${'x'.repeat(24)}`;

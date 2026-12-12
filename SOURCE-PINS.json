@@ -1,0 +1,28 @@
+{
+  "formatVersion": 1,
+  "qoderOptimization": {
+    "repository": "https://github.com/liushikuan63/Qoder-Optimization",
+    "version": "v0.4.2",
+    "tag": "v0.4.2",
+    "status": "pinned",
+    "commit": "e01e633f481d37d1da8fe5011017ec417172ebf9",
+    "coreArtifact": {
+      "name": "Qoder-Optimization-0.4.2.zip",
+      "sha256": "b0553de4ea4d48de5c6f6be2a5c0de15ea83fdd39bdd7e84bcab6d8707fdd08c"
+    },
+    "releaseVerification": {
+      "status": "pending",
+      "url": null,
+      "verifiedAt": null
+    },
+    "paths": [
+      "skills/benign-request-triage/SKILL.md",
+      "skills/benign-request-triage/references/examples.md",
+      "skills/benign-request-triage/references/research-notes.md",
+      "scripts/context-governor.cjs",
+      "scripts/continuity.cjs",
+      "scripts/import-memory.cjs",
+      "skills/verify-ui-in-browser/scripts/measurement-contract.test.cjs"
+    ]
+  }
+}

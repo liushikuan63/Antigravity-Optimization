@@ -22,14 +22,16 @@ const installFiles = [
   ['scripts/triage-adapter.mjs', join(skillSourceRoot, 'scripts', 'triage-adapter.mjs')],
 ];
 
-// Reviewed legacy Qoder snapshot and the previous v0.6.0 candidate. Other bodies or
+// Reviewed legacy Qoder snapshot and published v0.6.0/v0.6.1 bytes. Other bodies or
 // descriptions may be local adaptations. Preserve those for a manual merge.
 const legacyDescriptionHash = 'ff4c3a3e742e41d6d2c7493b3e9767faa9729cecddedfed429d2ecd024151da6';
 const previousSkillHashes = new Map([
-  ['SKILL.md', ['bb74a002ab659590876c108028ffda86048f3dd62977eb5d51021ab865506704', '1a94d93359f03cdcaec981fe4b06a1a22bc7f20d380bc5fb191f918dcf4408d2']],
-  ['references/examples.md', ['a844eba5f850f07fd924070a6438946cc48467dac177e7045148194fc05e3a0c']],
+  ['SKILL.md', ['bb74a002ab659590876c108028ffda86048f3dd62977eb5d51021ab865506704', '1a94d93359f03cdcaec981fe4b06a1a22bc7f20d380bc5fb191f918dcf4408d2', 'b7aad9e7ea41f285b8dde1e8aed5833ca644d17a27bbb61855416129e0bdebfb']],
+  ['references/examples.md', ['a844eba5f850f07fd924070a6438946cc48467dac177e7045148194fc05e3a0c', '38403d3bb748d62e51923d70d0901dee82d7d58603ea155ef2027ef2589a78d6']],
+  ['references/research-notes.md', ['5d3fef0f45b0cac904e9a4fd2390229e712a71b3955de112c5a6ceb8a0915aa4']],
   ['scripts/triage-adapter.mjs', ['b738eb0ff039fe5133b3d902f0ee3ae6ad1cdf2d87558d0e3c2af9240ee8383e']],
 ]);
+const previousMatcherHash = 'd1232b2edcfa1a7db158bdcc337c6bd3adad557f3ea958900259450b79715e7d';
 
 function sha256(content) {
   return createHash('sha256').update(content).digest('hex');
@@ -157,6 +159,15 @@ function reviewedRouter(original) {
     '    }', end].join(eol);
   if (text.split(start).length !== 2) throw new Error('unrecognized capability router; review the integration manually');
   if (text.includes(after)) return original;
+  const matcherStart = text.indexOf('  function requestsRefusalReview(prompt) {');
+  const matcherEnd = text.indexOf(`${eol}${eol}${start}`, matcherStart);
+  if (matcherStart >= 0 && matcherEnd > matcherStart) {
+    const previousMatcher = text.slice(matcherStart, matcherEnd);
+    const previousIntegration = after.replace(matcher, previousMatcher);
+    if (sha256(previousMatcher.replaceAll('\r\n', '\n')) === previousMatcherHash && text.includes(previousIntegration)) {
+      return Buffer.from(text.replace(previousIntegration, () => after));
+    }
+  }
   if (!text.includes(before) || text.includes('requestsRefusalReview')) throw new Error('preserving a customized capability router; review the integration manually');
   return Buffer.from(text.replace(before, () => after));
 }

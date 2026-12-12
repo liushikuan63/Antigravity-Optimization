@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const repositoryRoot = resolve(dirname(dirname(fileURLToPath(import.meta.url))));
 const builderPath = join(repositoryRoot, 'scripts', 'build-share-package.py');
+const version = 'v0.6.2';
 const temporaryRoot = mkdtempSync(join(tmpdir(), 'antigravity-share-package-'));
 
 test.after(() => {
@@ -22,11 +23,26 @@ function build(outputPath, ...options) {
   });
 }
 
+function validateSourcePins(pins) {
+  const script = [
+    'import importlib.util,json,sys',
+    'spec=importlib.util.spec_from_file_location("share_builder",sys.argv[1])',
+    'module=importlib.util.module_from_spec(spec)',
+    'spec.loader.exec_module(module)',
+    'module.validate_source_pins(json.loads(sys.stdin.read()))',
+  ].join(';');
+  return spawnSync('python', ['-c', script, builderPath], {
+    input: JSON.stringify(pins),
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+}
+
 function inspectManifest(zipPath) {
   const result = execFileSync('python', [
     '-c',
-    'import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(json.dumps(json.loads(z.read("antigravity-optimization-skills-v0.6.1/SHARE-MANIFEST.json"))))',
-    zipPath,
+    'import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); root=sys.argv[2]; print(json.dumps(json.loads(z.read(f"{root}/SHARE-MANIFEST.json"))))',
+    zipPath, `antigravity-optimization-skills-${version}`,
   ], { encoding: 'utf8', windowsHide: true });
   return JSON.parse(result);
 }
@@ -48,25 +64,41 @@ test('builder produces repeatable ZIP bytes and complete package manifests', () 
   assert.equal(readFileSync(`${secondZip}.sha256`, 'utf8').split(/\s+/u)[0], secondHash);
 
   const sourceManifest = inspectManifest(firstZip);
-  assert.equal(sourceManifest.version, 'v0.6.1');
+  assert.equal(sourceManifest.version, version);
   assert.equal(sourceManifest.candidate, true);
   assert.equal(typeof sourceManifest.sourceWorkingTreeDirty, 'boolean');
   assert.ok(/^[0-9a-f]{40}$/u.test(sourceManifest.sourceHead));
   assert.ok(sourceManifest.files.some((entry) => entry.path === 'skills/antigravity-benign-request-triage/references/examples.md'));
   assert.ok(sourceManifest.files.some((entry) => entry.path === 'skills/antigravity-memory-security/SKILL.md'));
+  const sourcePin = sourceManifest.sourcePins.qoderOptimization;
+  assert.equal(sourcePin.version, 'v0.4.2');
+  assert.equal(sourcePin.tag, 'v0.4.2');
+  assert.equal(sourcePin.status, 'pinned');
+  assert.equal(sourcePin.commit, 'e01e633f481d37d1da8fe5011017ec417172ebf9');
+  assert.deepEqual(sourcePin.coreArtifact, {
+    name: 'Qoder-Optimization-0.4.2.zip',
+    sha256: 'b0553de4ea4d48de5c6f6be2a5c0de15ea83fdd39bdd7e84bcab6d8707fdd08c',
+  });
+  assert.equal(sourcePin.releaseVerification.status, 'pending');
 
   const fileManifest = readFileSync(`${firstZip}.files.sha256`, 'utf8')
     .trim()
     .split(/\r?\n/u);
   assert.equal(fileManifest.length, sourceManifest.files.length + 1);
-  assert.ok(fileManifest.every((line) => /^[0-9a-f]{64}  antigravity-optimization-skills-v0\.6\.1\//u.test(line)));
+  assert.ok(fileManifest.every((line) => new RegExp(`^[0-9a-f]{64}  antigravity-optimization-skills-${version.replaceAll('.', '\\.')}\\/`, 'u').test(line)));
   assert.equal(fileManifest.some((line) => /\/tests\//u.test(line)), false);
 });
 
-test('release mode requires a clean source commit and records its identity', () => {
+test('release mode checks verified upstream pins and clean source identity', () => {
   const zip = join(temporaryRoot, 'release.zip');
   const dirty = execFileSync('git', ['-C', repositoryRoot, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' });
   const result = build(zip, '--release');
+  const sourcePins = JSON.parse(readFileSync(join(repositoryRoot, 'SOURCE-PINS.json'), 'utf8'));
+  if (sourcePins.qoderOptimization.releaseVerification.status === 'pending') {
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /verified public Qoder v0\.4\.2 release assets/u);
+    return;
+  }
   if (dirty.trim()) {
     assert.equal(result.status, 2);
     assert.match(result.stderr, /clean source checkout/u);
@@ -78,6 +110,50 @@ test('release mode requires a clean source commit and records its identity', () 
   assert.equal(manifest.sourceWorkingTreeDirty, false);
   assert.equal(manifest.sourceHead, execFileSync('git', ['-C', repositoryRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim());
   assert.ok(manifest.files.some((entry) => entry.path === 'notices/LICENSE-Qoder-Optimization.txt'));
+});
+
+test('source pin validation rejects tag, commit, archive and publication mismatches', () => {
+  const sourcePins = JSON.parse(readFileSync(join(repositoryRoot, 'SOURCE-PINS.json'), 'utf8'));
+  assert.equal(validateSourcePins(sourcePins).status, 0);
+
+  const invalid = [
+    (pins) => { pins.qoderOptimization.tag = 'v0.4.1'; },
+    (pins) => { pins.qoderOptimization.commit = 'e01e633f'; },
+    (pins) => { pins.qoderOptimization.commit = 'a'.repeat(40); },
+    (pins) => { pins.qoderOptimization.coreArtifact.name = 'Qoder-Optimization-0.4.1.zip'; },
+    (pins) => { pins.qoderOptimization.coreArtifact.sha256 = 'b'.repeat(63); },
+    (pins) => { pins.qoderOptimization.coreArtifact.sha256 = 'b'.repeat(64); },
+    (pins) => { pins.qoderOptimization.releaseVerification = { status: 'verified', url: null, verifiedAt: null }; },
+    (pins) => { pins.qoderOptimization.releaseVerification.url = 'https://github.com/liushikuan63/Qoder-Optimization/releases/tag/v0.4.2'; },
+    (pins) => {
+      pins.qoderOptimization.releaseVerification = {
+        status: 'verified',
+        url: 'https://github.com/liushikuan63/Qoder-Optimization/releases/tag/v0.4.2-extra',
+        verifiedAt: '2026-12-12T04:00:00Z',
+      };
+    },
+    (pins) => {
+      pins.qoderOptimization.releaseVerification = {
+        status: 'verified',
+        url: 'https://github.com/liushikuan63/Qoder-Optimization/releases/tag/v0.4.2',
+        verifiedAt: '   ',
+      };
+    },
+  ];
+
+  for (const mutate of invalid) {
+    const candidate = structuredClone(sourcePins);
+    mutate(candidate);
+    assert.equal(validateSourcePins(candidate).status, 1);
+  }
+
+  const verified = structuredClone(sourcePins);
+  verified.qoderOptimization.releaseVerification = {
+    status: 'verified',
+    url: 'https://github.com/liushikuan63/Qoder-Optimization/releases/tag/v0.4.2',
+    verifiedAt: '2026-12-12T04:00:00Z',
+  };
+  assert.equal(validateSourcePins(verified).status, 0);
 });
 
 test('builder refuses an output path inside the source checkout', () => {

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.6.2
+
+- Prepare Qoder-Optimization v0.4.2 triage and memory-safety adaptations. Record its immutable commit and core ZIP identity in `SOURCE-PINS.json` and package manifests. Require verification of the public upstream tag and asset bytes before a formal release build.
+- Distinguish model refusals, platform/service controls, tool or operating-system permissions, missing context and connection failures using observed evidence. Add ACL, authorization and connection-error route negatives alongside explicit model-refusal positives. Retain the original XSTest NAACL 2024 reference.
+- Extend memory review guidance with current source-byte and path-chain verification, transcript-bound folds and handoffs, independently reviewed assistant notes, same-transaction SQLite quarantine checks, exact archive-root membership and recoverable EXDEV source-removal failures. Add adapter regressions for caller-reported hash and verification fields.
+- Allow backup-first upgrades from the reviewed v0.6.1 skill, research and embedded route-matcher bytes. Preserve customized entries for manual review and cover incremental upgrade plus repeat installation.
+- Host skill discovery, application-driven event delivery and model adoption require live Antigravity verification. The Qoder v0.4.2 public-release verification remains pending.
+
 ## v0.6.1
 
 - Synchronize `antigravity-benign-request-triage` with Qoder-Optimization v0.4.1 at commit `a70012e9f35a5144ca4fd53640b456288e4d0ad9` and add the original XSTest NAACL 2024 paper link.

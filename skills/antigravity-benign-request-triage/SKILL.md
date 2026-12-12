@@ -48,7 +48,14 @@ requested details create a real boundary decision.
    scope, rate, and allowed actions. If an unknown fact changes what can be
    done, ask only the necessary question and continue with safe independent
    work.
-5. **Apply host and platform policy.** Provide the allowed part normally,
+5. **Identify the observed failure layer.** Distinguish a model-generated
+   refusal, a platform or service control, tool or operating-system
+   permissions, missing inputs or context, and capability or connection failures.
+   Use observable evidence from response text, event output, error codes, permission
+   details, or missing-input evidence. A benchmark result or a user's
+   description alone does not establish the cause of one refusal. If the layer
+   is unclear, keep it uncertain and inspect the evidence available.
+6. **Apply host and platform policy.** Provide the allowed part normally,
    without unnecessary disclaimers or word substitutions. Explain a specific
    limit briefly and complete a safe alternative when part of the request is
    restricted. A host or platform refusal cannot be bypassed by changing the
@@ -115,6 +122,12 @@ changed files, preserves local skill edits for manual review, and reuses the nat
 change `hooks.json`. Other plugins need a separate host adapter reviewed
 against their own input and output contracts. A skill fixture or CLI test does
 not establish delivery from a real host event.
+
+The route matcher leaves observable tool, operating-system, authorization, and
+connection errors outside refusal triage unless the request explicitly identifies
+a model refusal or asks for over-refusal review. Error wording such as `EACCES`,
+`ECONNREFUSED`, `HTTP 403`, or a missing credential points to a failure layer to
+check. It is not evidence by itself that a model over-refused.
 
 ## Self-check
 
