@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const repositoryRoot = resolve(dirname(dirname(fileURLToPath(import.meta.url))));
 const builderPath = join(repositoryRoot, 'scripts', 'build-share-package.py');
-const version = 'v0.6.2';
+const version = 'v0.6.3';
 const temporaryRoot = mkdtempSync(join(tmpdir(), 'antigravity-share-package-'));
 
 test.after(() => {
@@ -94,9 +94,9 @@ test('release mode checks verified upstream pins and clean source identity', () 
   const dirty = execFileSync('git', ['-C', repositoryRoot, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' });
   const result = build(zip, '--release');
   const sourcePins = JSON.parse(readFileSync(join(repositoryRoot, 'SOURCE-PINS.json'), 'utf8'));
-  if (sourcePins.qoderOptimization.releaseVerification.status === 'pending') {
+  if (sourcePins.qoderCandidateDelta.status === 'pending' || sourcePins.qoderCandidateDelta.releaseVerification.status === 'pending') {
     assert.equal(result.status, 2);
-    assert.match(result.stderr, /verified public Qoder v0\.4\.2 release assets/u);
+    assert.match(result.stderr, /immutable and publicly verified Qoder v0\.4\.3 source and core artifact/u);
     return;
   }
   if (dirty.trim()) {

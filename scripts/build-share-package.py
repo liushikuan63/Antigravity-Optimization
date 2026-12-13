@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -14,11 +15,12 @@ import zipfile
 from pathlib import Path
 
 
-VERSION = "v0.6.2"
+VERSION = "v0.6.3"
 ARCHIVE_ROOT = f"antigravity-optimization-skills-{VERSION}"
 ARCHIVE_TIMESTAMP = (2026, 1, 1, 0, 0, 0)
 QODER_REPOSITORY = "https://github.com/liushikuan63/Qoder-Optimization"
 QODER_VERSION = "v0.4.2"
+QODER_CANDIDATE_VERSION = "v0.4.3"
 QODER_COMMIT = "e01e633f481d37d1da8fe5011017ec417172ebf9"
 QODER_CORE_ARTIFACT_NAME = "Qoder-Optimization-0.4.2.zip"
 QODER_CORE_ARTIFACT_SHA256 = "b0553de4ea4d48de5c6f6be2a5c0de15ea83fdd39bdd7e84bcab6d8707fdd08c"
@@ -120,6 +122,51 @@ def validate_source_pins(pins: object) -> dict[str, object]:
         or not verification["verifiedAt"].strip()
     ):
         raise ValueError("verified Qoder release must include its exact public release URL and verification time")
+
+    delta = pins.get("qoderCandidateDelta")
+    if not isinstance(delta, dict) or delta.get("version") != QODER_CANDIDATE_VERSION:
+        raise ValueError(f"Qoder candidate delta version must be {QODER_CANDIDATE_VERSION}")
+    if delta.get("status") not in {"pending", "pinned"}:
+        raise ValueError("Qoder candidate delta status must be pending or pinned")
+    paths = delta.get("paths")
+    if not isinstance(paths, list) or not paths or any(not isinstance(item, str) or not item.strip() for item in paths):
+        raise ValueError("Qoder candidate delta must list its source paths")
+    source_hashes = delta.get("sourceFileHashes")
+    core_paths = delta.get("corePackagePaths")
+    source_only_paths = delta.get("sourceOnlyPaths")
+    license_sha256 = delta.get("licenseSha256")
+    path_set = set(paths)
+    if len(path_set) != len(paths):
+        raise ValueError("Qoder candidate delta source paths must be unique")
+    if not isinstance(source_hashes, dict) or set(source_hashes) != path_set:
+        raise ValueError("pinned Qoder delta requires a hash for every source path")
+    if any(not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value) for value in source_hashes.values()):
+        raise ValueError("Qoder candidate source file hashes must be SHA-256 values")
+    if not isinstance(core_paths, list) or not isinstance(source_only_paths, list):
+        raise ValueError("Qoder candidate delta must distinguish packaged and source-only paths")
+    if set(core_paths).intersection(source_only_paths) or set(core_paths).union(source_only_paths) != path_set:
+        raise ValueError("Qoder package membership must cover each source path exactly once")
+    if not isinstance(license_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", license_sha256):
+        raise ValueError("pinned Qoder delta requires the upstream LICENSE SHA-256")
+    delta_verification = delta.get("releaseVerification")
+    if not isinstance(delta_verification, dict) or delta_verification.get("status") not in {"pending", "verified"}:
+        raise ValueError("Qoder candidate delta release verification status is invalid")
+    if delta["status"] == "pending":
+        if delta.get("commit") is not None or delta.get("coreArtifact") is not None:
+            raise ValueError("pending Qoder candidate delta cannot claim an immutable source or artifact")
+        if delta_verification != {"status": "pending", "url": None, "verifiedAt": None}:
+            raise ValueError("pending Qoder candidate delta cannot include publication evidence")
+    else:
+        if not isinstance(delta.get("commit"), str) or not re.fullmatch(r"[0-9a-f]{40}", delta["commit"]):
+            raise ValueError("pinned Qoder candidate delta requires a full source commit")
+        artifact = delta.get("coreArtifact")
+        if not isinstance(artifact, dict) or artifact.get("name") != "Qoder-Optimization-0.4.3.zip" or not isinstance(artifact.get("sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", artifact["sha256"]):
+            raise ValueError("pinned Qoder candidate delta requires its exact core artifact identity")
+        delta_release_url = f"{QODER_REPOSITORY}/releases/tag/{QODER_CANDIDATE_VERSION}"
+        if delta_verification["status"] == "pending" and (delta_verification.get("url") is not None or delta_verification.get("verifiedAt") is not None):
+            raise ValueError("pending Qoder candidate delta release verification cannot include publication evidence")
+        if delta_verification["status"] == "verified" and (delta_verification.get("url") != delta_release_url or not isinstance(delta_verification.get("verifiedAt"), str) or not delta_verification["verifiedAt"].strip()):
+            raise ValueError("verified Qoder candidate delta must include its exact release URL and verification time")
     return pins
 
 
@@ -187,8 +234,8 @@ def build_package(output_argument: str, force: bool = False, release: bool = Fal
     package_paths = collect_package_files()
     pins = read_source_pins()
     upstream = pins["qoderOptimization"]
-    if release and upstream["releaseVerification"]["status"] != "verified":
-        raise ValueError("release archives require verified public Qoder v0.4.2 release assets")
+    if release and (pins["qoderCandidateDelta"]["status"] != "pinned" or pins["qoderCandidateDelta"]["releaseVerification"]["status"] != "verified"):
+        raise ValueError("release archives require the immutable and publicly verified Qoder v0.4.3 source and core artifact")
     metadata = source_metadata()
     if release and (metadata["sourceWorkingTreeDirty"] or metadata["sourceHead"] == "unknown"):
         raise ValueError("release archives require a clean source checkout and a known commit")

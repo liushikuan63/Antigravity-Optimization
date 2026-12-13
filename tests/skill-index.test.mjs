@@ -11,6 +11,18 @@ const changelog = readFileSync(join(repositoryRoot, 'CHANGELOG.md'), 'utf8');
 const skillNames = readdirSync(skillsDirectory)
   .filter((entry) => statSync(join(skillsDirectory, entry)).isDirectory())
   .sort();
+const discoveryDescriptionSkills = [
+  'antigravity-benign-request-triage',
+  'antigravity-memory-security',
+  'desktop-update-push-triage',
+  'diagnose-github-actions-quota',
+  'diagnose-windows-webview2-blank-window',
+  'electron-app-stuck-spinner-triage',
+  'hid-device-protocol-probe',
+  'realtime-channel-delivery-triage',
+  'spa-loading-hang-triage',
+  'static-asset-breakage-triage',
+];
 
 test('every skill has matching frontmatter and a README index entry', () => {
   const indexedNames = [...readme.matchAll(/^\| `([a-z0-9-]+)` \|/gm)]
@@ -21,17 +33,25 @@ test('every skill has matching frontmatter and a README index entry', () => {
 
   for (const skillName of skillNames) {
     const skill = readFileSync(join(skillsDirectory, skillName, 'SKILL.md'), 'utf8');
-    assert.match(skill, new RegExp(`^---\\nname: ${skillName}\\n`, 'm'));
+    assert.match(skill, new RegExp(`^---\\r?\\nname: ${skillName}\\r?\\n`, 'm'));
   }
 });
 
 test('candidate skill descriptions fit the local Antigravity routing guideline', () => {
-  for (const skillName of ['antigravity-bug-fix', 'antigravity-benign-request-triage', 'antigravity-memory-security']) {
+  for (const skillName of discoveryDescriptionSkills) {
     const skill = readFileSync(join(skillsDirectory, skillName, 'SKILL.md'), 'utf8');
-    const description = skill.match(/^description:\s*>-\s*\n([\s\S]*?)\n---$/m);
+    const header = skill.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u)?.[1];
+    const lines = header?.split(/\r?\n/u) || [];
+    const index = lines.findIndex((line) => /^description:[ \t]*/u.test(line));
 
-    assert.ok(description, `${skillName} should declare its discovery description`);
-    assert.ok(description[1].replace(/\s+/gu, ' ').trim().length <= 300, `${skillName} description should stay concise`);
+    assert.notEqual(index, -1, `${skillName} should declare its discovery description`);
+    const firstLine = lines[index].replace(/^description:[ \t]*/u, '');
+    const descriptionLines = firstLine.startsWith('>-')
+      ? lines.slice(index + 1).filter((line) => /^[ \t]+/u.test(line)).map((line) => line.trim())
+      : [firstLine];
+    const text = descriptionLines
+      .join(' ').replace(/[ \t]+/gu, ' ').trim();
+    assert.ok(text.length <= 300, `${skillName} description should stay concise`);
   }
 });
 
@@ -120,4 +140,8 @@ test('Qoder adaptation metadata pins v0.4.2 and separates source identity from r
   assert.ok(source.paths.includes('scripts/context-governor.cjs'));
   assert.ok(source.paths.includes('scripts/continuity.cjs'));
   assert.ok(source.paths.includes('scripts/import-memory.cjs'));
+  assert.ok(pins.qoderCandidateDelta.paths.includes('.github/continuity-prune.test.js'));
+  assert.ok(pins.qoderCandidateDelta.paths.includes('.github/continuity-risk.test.js'));
+  assert.ok(pins.qoderCandidateDelta.paths.includes('.github/memory-risk-guard.test.js'));
+  assert.ok(pins.qoderCandidateDelta.paths.includes('scripts/memory-risk-guard.js'));
 });

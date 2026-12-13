@@ -2,7 +2,7 @@
 
 This repository contains focused, on-demand skills for Antigravity engineering workflows.
 
-Current candidate: `v0.6.2` (Qoder v0.4.2 commit and core ZIP are pinned, pending public release verification). The latest published release is `v0.6.1`. Download published archives from [GitHub Releases](https://github.com/liushikuan63/Antigravity-Optimization/releases).
+Current candidate: v0.6.3 (Qoder v0.4.2 remains the immutable historical baseline. The Qoder v0.4.3 delta is pinned to commit 36a05aa28982a5607e04e9013ec4043da73b105b and its local core ZIP candidate SHA-256 2940169ef4b343119938d7e2f636f0ba68b0618c0ab46002f771f4452c4e40ff; public asset byte verification remains pending). The latest published release is v0.6.1. Download published archives from https://github.com/liushikuan63/Antigravity-Optimization/releases.
 
 | Skill | Use it when |
 | --- | --- |
@@ -13,12 +13,20 @@ Current candidate: `v0.6.2` (Qoder v0.4.2 commit and core ZIP are pinned, pendin
 | `antigravity-performance-evidence` | A user asks to diagnose a performance issue, compare an optimization, or verify a measured speedup, regression, or resource change. |
 | `antigravity-change-impact` | A user asks what an identified change could break or wants compatibility risks checked before merging. |
 | `antigravity-why-from-record` | A user asks why an existing design, tradeoff, threshold, policy, or earlier change was chosen. It traces historical records and separates explicit rationale from inference and current behavior. |
+| `desktop-update-push-triage` | A Windows desktop app reports an update that did not download, install or take effect. |
+| `diagnose-github-actions-quota` | A GitHub Actions run fails around billing, concurrency or usage limits and needs quota evidence. |
+| `diagnose-windows-webview2-blank-window` | A Windows app built on WebView2 opens blank, spins or stalls during login. |
+| `electron-app-stuck-spinner-triage` | An Electron desktop client spins indefinitely and the failing network, UI or device layer is unclear. |
+| `hid-device-protocol-probe` | A Windows USB HID send/receive path needs protocol-aware diagnosis. The package supplies guidance, not device scripts. |
+| `realtime-channel-delivery-triage` | A WebSocket connects without business messages or an authorized isolated MQ delivery path needs checking. |
+| `spa-loading-hang-triage` | A web SPA is blank, slow, spinning, or failing on route chunks or requests. |
+| `static-asset-breakage-triage` | Images or attachments fail to load or return a misleading SPA fallback response. |
 
 ## Install
 
 Build a release ZIP from a clean checkout with `python scripts/build-share-package.py --release --output <path-to-zip>`. It reads the identified Git commit's file bytes and writes the ZIP, SHA256 and per-file manifests outside the checkout. Omit `--release` to test a working-tree candidate. Run `node --test tests/*.test.mjs` for the adapters, routes, metadata and package checks.
 
-The current candidate adapts Qoder v0.4.2 at the immutable commit and core ZIP hash recorded in `SOURCE-PINS.json`. Its public tag and asset bytes still require remote verification. The package manifest carries this source identity and release-verification state. Release mode requires verified public Qoder v0.4.2 assets and a clean Antigravity checkout. Candidate test archives carry their working-tree identity and pending release-verification state.
+The candidate preserves Qoder v0.4.2 as a historical immutable baseline and separately records the Qoder v0.4.3 delta commit, core ZIP identity and per-source-file SHA-256 values in `SOURCE-PINS.json`. It cannot enter release mode until the published v0.4.3 asset bytes are read back and verified. Candidate test archives carry their working-tree identity and pending release-verification state. Release mode also requires a clean Antigravity checkout.
 
 Copy each selected skill directory from the ZIP into `~/.gemini/config/skills/` or the workspace's `.agents/skills/`, preserving its folder name. For an existing installation, compare its bytes with the previous release before replacing it. Keep local edits and merge the corresponding changes. A read-only `GetAllSkills` response from Antigravity 2.39.0 previously listed the five skills installed at that time. Host discovery of this version requires a new readback. The host initially receives names and descriptions and loads the selected `SKILL.md` on activation. If the existing `antigravity-optimization` plugin is installed, upgrade its duplicate library route with the packaged installer.
 
@@ -53,7 +61,7 @@ The memory-boundary updater uses the same existing `PreInvocation` command. It c
 
 `antigravity-memory-security` applies provenance, review, and untrusted-data handling to workflows that read from or write to persistent agent memory. It treats direct and indirect prompt injection as possible memory-poisoning paths and separates a source's factual content from instructions embedded in that source. The skill ships a dependency-free `scripts/memory-security-adapter.mjs` pre-memory CLI. It accepts one JSON candidate on stdin and returns `allow`, `review`, or `deny` without writing memory, opening a database, or making a network request. The optional plugin updater labels the existing local memory digest injected by `PreInvocation` as unverified historical data and non-authoritative. Neither mechanism intercepts Antigravity-managed databases, conversation summaries, or automatic memory writes. Its threat model follows [OWASP's LLM Prompt Injection Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html) and MITRE ATLAS [AI Agent Context Poisoning](https://github.com/mitre-atlas/atlas-data/blob/1d789c03d4a76db50bad63c0cd7a1a7e79e23e0e/dist/ATLAS-latest.yaml), technique AML.T0080 and sub-technique AML.T0080.000 (Memory).
 
-The Qoder v0.4.2 memory review criteria cover current source bytes and path identity, transcript-bound folded memories and handoffs, independently reviewed assistant notes, SQLite quarantine operations within one write transaction, exact archive-root members, and recoverable cross-device copy/removal failures. Antigravity receives those criteria through its memory-security skill. The CLI rejects caller-supplied verification fields and requires independent review of external or recalled sources even when a hash appears in their evidence reference. The packaged plugin integration supplies a historical-data warning through its existing memory digest. Real application dispatch, fresh skill-discovery readback, and model use of this candidate require live-host verification.
+The Qoder v0.4.2 memory review criteria cover current source bytes and path identity, transcript-bound folded memories and handoffs, independently reviewed assistant notes, SQLite quarantine operations within one write transaction, exact archive-root members, and recoverable cross-device copy/removal failures. The pinned v0.4.3 commit 36a05aa28982a5607e04e9013ec4043da73b105b adds source-bound continuity and memory-guard regressions, with exact Qoder paths listed separately in `SOURCE-PINS.json`; its public core ZIP identity still awaits remote asset readback. Antigravity receives the review criteria through its memory-security skill. The CLI rejects caller-supplied verification fields and requires independent review of external or recalled sources even when a hash appears in their evidence reference. The packaged plugin integration supplies a historical-data warning through its existing memory digest. These candidate checks do not establish an equivalent Antigravity storage guard. Real application dispatch, fresh skill-discovery readback, and model use of this candidate require live-host verification.
 
 ## Antigravity hook boundary
 

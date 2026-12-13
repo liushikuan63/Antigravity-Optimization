@@ -1,12 +1,20 @@
 # Changelog
 
+## v0.6.3
+
+- Add on-demand Windows update, GitHub Actions quota, WebView2, Electron spinner, HID, realtime WebSocket/MQ, SPA-loading and static-asset triage skills. Preserve the boundaries between protocol-defined echo and arbitrary frames, isolated test-broker injection and production authorization, host-specific process ownership, external tools, and unavailable device scripts.
+- Add schema-v3 table-measurement guidance and executable validators with an independent coverage manifest. These package checks do not establish real browser visual parity.
+- Extend memory-review guidance for transcript-bound source ranges, caller-editable promotion claims, unkeyed digest limits and logical SQLite quarantine. Keep the Antigravity memory store and automatic-summary runtime boundary explicit.
+- Keep Qoder v0.4.2 as the immutable historical source baseline. Record the v0.4.3 commit, core ZIP identity and source file hashes after reading back its public asset. Release mode requires the fixed and publicly verified v0.4.3 source identity, without requiring a GitHub Release for historical v0.4.2.
+- Antigravity skill discovery and the application-driven route still require a live-host readback. HID probe scripts require separately reviewed local implementations. The ASAR inspection helper and tray-forensics scripts are distributed with the Electron skill. ASAR self-tests cover the helper's own fixtures, and target-app behavior requires its own evidence.
+
 ## v0.6.2
 
 - Prepare Qoder-Optimization v0.4.2 triage and memory-safety adaptations. Record its immutable commit and core ZIP identity in `SOURCE-PINS.json` and package manifests. Require verification of the public upstream tag and asset bytes before a formal release build.
 - Distinguish model refusals, platform/service controls, tool or operating-system permissions, missing context and connection failures using observed evidence. Add ACL, authorization and connection-error route negatives alongside explicit model-refusal positives. Retain the original XSTest NAACL 2024 reference.
 - Extend memory review guidance with current source-byte and path-chain verification, transcript-bound folds and handoffs, independently reviewed assistant notes, same-transaction SQLite quarantine checks, exact archive-root membership and recoverable EXDEV source-removal failures. Add adapter regressions for caller-reported hash and verification fields.
 - Allow backup-first upgrades from the reviewed v0.6.1 skill, research and embedded route-matcher bytes. Preserve customized entries for manual review and cover incremental upgrade plus repeat installation.
-- Host skill discovery, application-driven event delivery and model adoption require live Antigravity verification. The Qoder v0.4.2 public-release verification remains pending.
+- Host skill discovery, application-driven event delivery and model adoption require live Antigravity verification. Qoder v0.4.3 source and archive identities are pinned, while public release verification remains pending.
 
 ## v0.6.1
 

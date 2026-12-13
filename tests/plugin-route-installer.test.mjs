@@ -129,7 +129,7 @@ test('installer backs up changed files, preserves the other routes and is idempo
   assert.equal(catalog.count, 2);
 
   const installedSkill = readFileSync(join(fixture.pluginRoot, 'library', 'skills', 'benign-request-triage', 'SKILL.md'), 'utf8');
-  assert.match(installedSkill, /^---\nname: benign-request-triage\n/mu);
+  assert.match(installedSkill, /^---\r?\nname: benign-request-triage\r?\n/mu);
   assert.equal(
     hash(readFileSync(join(fixture.pluginRoot, 'library', 'skills', 'benign-request-triage', 'references', 'examples.md'))),
     hash(readFileSync(join(skillSourceRoot, 'references', 'examples.md'))),

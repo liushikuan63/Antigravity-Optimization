@@ -38,6 +38,8 @@ For each acceptance condition, check the nearby failure or compatibility boundar
 
 If a real browser, native host, device, or external service was not exercised, label that scope unverified. Do not present a mock, static artifact, or synthetic check as evidence from a real host or account.
 
+For table-layout evidence, use the packaged [`table-layout-checklist.md`](references/table-layout-checklist.md) and its schema-v3 validators. Keep the browser measurement separate from a coverage manifest produced from the page/route inventory. A stable page key is `location.pathname + location.search`. The validators return `INCONCLUSIVE` when the independent manifest is absent or incomplete. Their fixtures verify measurement and coverage logic only, so real browser visual parity still requires the affected page, interactions and screenshots.
+
 ## Report findings
 
 Use a compact mapping from each acceptance condition to the implementation and evidence that supports it. Mark each item **verified**, **partially verified**, **unverified**, or **failed**, with a short reason and the evidence source. Keep missing evidence separate from a confirmed defect.

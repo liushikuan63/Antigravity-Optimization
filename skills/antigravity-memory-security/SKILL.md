@@ -40,7 +40,17 @@ When a task asks for an implementation audit of a memory store, check that risk 
 
 For archive recovery, verify the exact batch-root members against the expected manifest and reject unexpected files or directories before restoring data. For a cross-device quarantine copy, verify both source and destination contents and identities before removing the source. Keep a destination visible to recovery before attempting source removal. After a source-removal failure, retain an explicit incomplete state and handle any remaining source contents as a conflict. Do not claim the source was reclaimed or hide the destination from normal recovery.
 
-These are implementation review criteria adapted from the Qoder v0.4.2 candidate recorded in `SOURCE-PINS.json`. They describe checks an integration may expose. This skill does not control Antigravity-managed databases, automatic summaries, or host restoration behavior.
+These are implementation review criteria adapted from the Qoder sources recorded separately in `SOURCE-PINS.json`. The v0.4.2 source is an immutable historical baseline. The v0.4.3 candidate adds source-bound continuity and memory-guard regressions in its working tree. Its relevant source paths are listed separately from the historical pin, and the final commit and core ZIP identity remain pending.
+
+The v0.4.3 audit also exercises the local tool guard's own configuration paths and supported import/archive entry points. That evidence is specific to the Qoder implementation. It does not establish an equivalent Antigravity hook, storage guard, or write interceptor. Use the criteria below to review a host integration, and report unsupported controls as unavailable.
+
+For a folded memory or handoff, trace its claim to the corresponding raw transcript source. Check the session identity, workspace, message ID, time and cited excerpt or byte range against those current source bytes. A file digest or range summary supplied by the record does not prove authorship, freshness or that the excerpt matches the transcript. If the original source is missing, changed or cannot be bound to the record, keep the claim unverified.
+
+A caller-editable `promoted` field is not proof that a person reviewed a candidate or that publication to active memory succeeded. Represent legacy claims without an independent review receipt as historical and unverified. An unkeyed digest can detect a changed value when independently compared, but a writer able to replace the value can recompute it, so it does not authenticate the writer.
+
+When inspecting SQLite quarantine behavior, verify that the risk check and conditional record transition use one write transaction and apply to the exact scanned version. A same-file quarantine may logically remove an item from recall and FTS while retaining its plaintext `original_record`. Report that as recall exclusion, not secure deletion or an independent backup. Verify archive membership against the exact expected batch root. On cross-device removal failure, keep the verified destination visible, record an incomplete state and preserve any remaining source as a conflict.
+
+These checks describe implementation properties an integration may expose. This skill does not control Antigravity-managed databases, automatic summaries, host restoration behavior, or memory writes.
 
 ## Contain a suspected poisoned entry
 
