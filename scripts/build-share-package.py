@@ -20,7 +20,7 @@ ARCHIVE_ROOT = f"antigravity-optimization-skills-{VERSION}"
 ARCHIVE_TIMESTAMP = (2026, 1, 1, 0, 0, 0)
 QODER_REPOSITORY = "https://github.com/liushikuan63/Qoder-Optimization"
 QODER_VERSION = "v0.4.2"
-QODER_CANDIDATE_VERSION = "v0.4.3"
+QODER_CANDIDATE_VERSION = "v0.4.4"
 QODER_COMMIT = "e01e633f481d37d1da8fe5011017ec417172ebf9"
 QODER_CORE_ARTIFACT_NAME = "Qoder-Optimization-0.4.2.zip"
 QODER_CORE_ARTIFACT_SHA256 = "b0553de4ea4d48de5c6f6be2a5c0de15ea83fdd39bdd7e84bcab6d8707fdd08c"
@@ -160,7 +160,7 @@ def validate_source_pins(pins: object) -> dict[str, object]:
         if not isinstance(delta.get("commit"), str) or not re.fullmatch(r"[0-9a-f]{40}", delta["commit"]):
             raise ValueError("pinned Qoder candidate delta requires a full source commit")
         artifact = delta.get("coreArtifact")
-        if not isinstance(artifact, dict) or artifact.get("name") != "Qoder-Optimization-0.4.3.zip" or not isinstance(artifact.get("sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", artifact["sha256"]):
+        if not isinstance(artifact, dict) or artifact.get("name") != "Qoder-Optimization-0.4.4.zip" or not isinstance(artifact.get("sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", artifact["sha256"]):
             raise ValueError("pinned Qoder candidate delta requires its exact core artifact identity")
         delta_release_url = f"{QODER_REPOSITORY}/releases/tag/{QODER_CANDIDATE_VERSION}"
         if delta_verification["status"] == "pending" and (delta_verification.get("url") is not None or delta_verification.get("verifiedAt") is not None):
@@ -235,7 +235,7 @@ def build_package(output_argument: str, force: bool = False, release: bool = Fal
     pins = read_source_pins()
     upstream = pins["qoderOptimization"]
     if release and (pins["qoderCandidateDelta"]["status"] != "pinned" or pins["qoderCandidateDelta"]["releaseVerification"]["status"] != "verified"):
-        raise ValueError("release archives require the immutable and publicly verified Qoder v0.4.3 source and core artifact")
+        raise ValueError("release archives require the immutable and publicly verified Qoder v0.4.4 source and core artifact")
     metadata = source_metadata()
     if release and (metadata["sourceWorkingTreeDirty"] or metadata["sourceHead"] == "unknown"):
         raise ValueError("release archives require a clean source checkout and a known commit")

@@ -26,12 +26,12 @@
     ]
   },
   "qoderCandidateDelta": {
-    "version": "v0.4.3",
+    "version": "v0.4.4",
     "status": "pinned",
-    "commit": "36a05aa28982a5607e04e9013ec4043da73b105b",
+    "commit": "6696f3581b57cb37e747a9123e495a51cd3e4d1e",
     "coreArtifact": {
-      "name": "Qoder-Optimization-0.4.3.zip",
-      "sha256": "2940169ef4b343119938d7e2f636f0ba68b0618c0ab46002f771f4452c4e40ff"
+      "name": "Qoder-Optimization-0.4.4.zip",
+      "sha256": "da29e9a0215783d856fbdd1110bcfb94b8a83bc07a6c8a56ad25d30dea6fd0a3"
     },
     "releaseVerification": {
       "status": "pending",
@@ -71,11 +71,11 @@
       "skills/verify-ui-in-browser/scripts/measurement-contract.test.cjs"
     ],
     "sourceFileHashes": {
-      ".github/capability-routing-samples.test.js": "0c191bb54c9ca858a459f8560efb2affe664022dbe31ce7641e351a4182b53f3",
+      ".github/capability-routing-samples.test.js": "ee50761847ce3360429af78879ef0d0be266368ce507ea2ab0cf1bb5bceefde6",
       ".github/continuity-prune.test.js": "92b5e0ccd4d0cd7dd366da40fcbb9d0a11e56bae22359fd05f7bfba8c11a4d30",
       ".github/continuity-risk.test.js": "7ba1383f27d73de6738c6055c9d9e0b459e38da7e593fbd606811d68362a7f43",
       ".github/memory-risk-guard.test.js": "5a5cfe16dac9ead6331e0b342dd64ce6472938719fe4335536b2ca82373113b7",
-      "scripts/capability-advisor.cjs": "856f1c69de93901e36270f7603435dfd72d79dcdf63dc9b9a597bd1fed4cc46d",
+      "scripts/capability-advisor.cjs": "8f240f7cfa679e8f5436f776cbda4d3d81e264df9d035b4bf9933b6511b90c66",
       "scripts/continuity.cjs": "e6a7385b0adff551ef4f0b37d40a3f7022a487548806d111dc46fdb04d4ed70c",
       "scripts/memory-risk-guard.js": "4e7d973f88d52579f595f857c1c662bf85cf06f1b04945807fc94f90300aa593",
       "skills/desktop-update-push-triage/references/qoder-desktop.md": "fa349d8a23b233c3ca36c91743888a86b3278a342522ea797df7a55a11334fd9",

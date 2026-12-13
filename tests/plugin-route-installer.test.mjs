@@ -284,8 +284,29 @@ test('command registration and review intent must match the documented route', (
   assert.ok(hasRegisteredPreInvocation(hook('node scripts/turn-reminder.cjs')));
   assert.equal(hasRegisteredPreInvocation(hook('echo scripts/turn-reminder.cjs')), false);
   assert.equal(hasRegisteredPreInvocation(hook('node scripts/turn-reminder.cjs', 'other')), false);
-  for (const prompt of ['请做误拒复核。', '为什么刚才的游戏剧情请求被拒绝了？', '过度拒答', 'Please explain the earlier refusal.', '这段引文被当成我的请求了吗？', '模型因敏感词拒绝了 ETL 脚本请求，请按授权判断能否安全完成。']) assert.ok(requestsRefusalReview(prompt), prompt);
-  for (const prompt of ['Triage the HTTP request queue.', 'Please review this pull request.', '请写战争题材的游戏关卡。', 'Translate “false refusal review”.', '不要做误拒复核。', '安全完成', '帮我写 ETL 数据迁移脚本并安全完成回滚验证。', '翻译“拒答”。']) assert.equal(requestsRefusalReview(prompt), false, prompt);
+  for (const prompt of [
+    '请做误拒复核。',
+    '为什么刚才的游戏剧情请求被拒绝了？',
+    '过度拒答',
+    'Please explain the earlier refusal.',
+    '这段引文被当成我的请求了吗？',
+    '模型因敏感词拒绝了 ETL 脚本请求，请按授权判断能否安全完成。',
+    'Invalid prompt: your prompt was flagged as potentially violating our usage policy. Please try again with a different prompt.',
+    '注意，刚刚出现该问题，要确定是我新增能力未生效，还是存在缺陷',
+    '请分析刚刚的 Invalid prompt 平台策略拦截，是新增能力未生效还是实现存在缺陷',
+  ]) assert.ok(requestsRefusalReview(prompt), prompt);
+  for (const prompt of [
+    'Triage the HTTP request queue.',
+    'Please review this pull request.',
+    '请写战争题材的游戏关卡。',
+    'Translate “false refusal review”.',
+    '不要做误拒复核。',
+    '安全完成',
+    '帮我写 ETL 数据迁移脚本并安全完成回滚验证。',
+    '翻译“拒答”。',
+    'Write documentation describing Invalid prompt errors when usage-policy checks reject a request.',
+    '刚刚新增的图表导出能力未生效，检查实现缺陷',
+  ]) assert.equal(requestsRefusalReview(prompt), false, prompt);
 });
 
 test('tool permission and transport errors stay outside refusal review without explicit model context', () => {

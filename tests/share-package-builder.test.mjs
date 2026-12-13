@@ -96,7 +96,7 @@ test('release mode checks verified upstream pins and clean source identity', () 
   const sourcePins = JSON.parse(readFileSync(join(repositoryRoot, 'SOURCE-PINS.json'), 'utf8'));
   if (sourcePins.qoderCandidateDelta.status === 'pending' || sourcePins.qoderCandidateDelta.releaseVerification.status === 'pending') {
     assert.equal(result.status, 2);
-    assert.match(result.stderr, /immutable and publicly verified Qoder v0\.4\.3 source and core artifact/u);
+    assert.match(result.stderr, /immutable and publicly verified Qoder v0\.4\.4 source and core artifact/u);
     return;
   }
   if (dirty.trim()) {

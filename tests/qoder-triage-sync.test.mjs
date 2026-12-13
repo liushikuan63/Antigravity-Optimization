@@ -55,15 +55,15 @@ test('memory source mapping and UI measurements remain independently verifiable'
   assert.doesNotMatch(ui, /node scripts\/assert-edge-gutter/);
 });
 
-test('Qoder v0.4.3 delta pins commit, archive and every source file separately from release verification', () => {
+test('Qoder v0.4.4 delta pins commit, archive and every source file separately from release verification', () => {
   const pins = JSON.parse(read('SOURCE-PINS.json'));
   const delta = pins.qoderCandidateDelta;
-  assert.equal(delta.version, 'v0.4.3');
+  assert.equal(delta.version, 'v0.4.4');
   assert.equal(delta.status, 'pinned');
-  assert.equal(delta.commit, '36a05aa28982a5607e04e9013ec4043da73b105b');
+  assert.equal(delta.commit, '6696f3581b57cb37e747a9123e495a51cd3e4d1e');
   assert.deepEqual(delta.coreArtifact, {
-    name: 'Qoder-Optimization-0.4.3.zip',
-    sha256: '2940169ef4b343119938d7e2f636f0ba68b0618c0ab46002f771f4452c4e40ff',
+    name: 'Qoder-Optimization-0.4.4.zip',
+    sha256: 'da29e9a0215783d856fbdd1110bcfb94b8a83bc07a6c8a56ad25d30dea6fd0a3',
   });
   assert.equal(delta.releaseVerification.status, 'pending');
   assert.equal(delta.paths.length, 30);
