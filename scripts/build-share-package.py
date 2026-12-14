@@ -133,6 +133,7 @@ def validate_source_pins(pins: object) -> dict[str, object]:
         raise ValueError("Qoder candidate delta must list its source paths")
     source_hashes = delta.get("sourceFileHashes")
     core_paths = delta.get("corePackagePaths")
+    core_hashes = delta.get("corePackageSha256")
     source_only_paths = delta.get("sourceOnlyPaths")
     license_sha256 = delta.get("licenseSha256")
     path_set = set(paths)
@@ -144,8 +145,17 @@ def validate_source_pins(pins: object) -> dict[str, object]:
         raise ValueError("Qoder candidate source file hashes must be SHA-256 values")
     if not isinstance(core_paths, list) or not isinstance(source_only_paths, list):
         raise ValueError("Qoder candidate delta must distinguish packaged and source-only paths")
-    if set(core_paths).intersection(source_only_paths) or set(core_paths).union(source_only_paths) != path_set:
+    members = core_paths + source_only_paths
+    if len(members) != len(paths) or set(members) != path_set:
         raise ValueError("Qoder package membership must cover each source path exactly once")
+    if not isinstance(core_hashes, dict) or set(core_hashes) != set(core_paths):
+        raise ValueError("Qoder core ZIP hashes must cover exactly the packaged source paths")
+    for name, digest in core_hashes.items():
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError(f"Invalid Qoder core ZIP SHA-256 for {name}")
+        # Qoder normalizes Windows script line endings when building the ZIP.
+        if not name.endswith((".ps1", ".cmd", ".bat")) and digest != source_hashes[name]:
+            raise ValueError(f"Unexpected Qoder source and ZIP hash difference for {name}")
     if not isinstance(license_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", license_sha256):
         raise ValueError("pinned Qoder delta requires the upstream LICENSE SHA-256")
     delta_verification = delta.get("releaseVerification")

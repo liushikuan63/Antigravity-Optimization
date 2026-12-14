@@ -31,7 +31,7 @@ function validateSourcePins(pins) {
     'spec.loader.exec_module(module)',
     'module.validate_source_pins(json.loads(sys.stdin.read()))',
   ].join(';');
-  return spawnSync('python', ['-c', script, builderPath], {
+  return spawnSync('python', ['-B', '-c', script, builderPath], {
     input: JSON.stringify(pins),
     encoding: 'utf8',
     windowsHide: true,
@@ -120,6 +120,11 @@ test('source pin validation rejects tag, commit, archive and publication mismatc
   assert.equal(validateSourcePins(sourcePins).status, 0);
 
   const invalid = [
+    (pins) => { pins.qoderCandidateDelta.corePackagePaths.push('scripts/continuity.cjs'); },
+    (pins) => { delete pins.qoderCandidateDelta.corePackageSha256['scripts/continuity.cjs']; },
+    (pins) => { pins.qoderCandidateDelta.corePackageSha256['.github/continuity-prune.test.js'] = '1'.repeat(64); },
+    (pins) => { pins.qoderCandidateDelta.corePackageSha256['scripts/continuity.cjs'] = '1'.repeat(64); },
+    (pins) => { pins.qoderCandidateDelta.corePackageSha256['scripts/continuity.cjs'] = 'bad-digest'; },
     (pins) => { pins.qoderOptimization.tag = 'v0.4.1'; },
     (pins) => { pins.qoderOptimization.commit = 'e01e633f'; },
     (pins) => { pins.qoderOptimization.commit = 'a'.repeat(40); },
