@@ -60,12 +60,12 @@ test('Qoder v0.4.4 delta pins commit, archive and every source file separately f
   const delta = pins.qoderCandidateDelta;
   assert.equal(delta.version, 'v0.4.4');
   assert.equal(delta.status, 'pinned');
-  assert.equal(delta.commit, '6696f3581b57cb37e747a9123e495a51cd3e4d1e');
+  assert.equal(delta.commit, 'a1bc05225c4fa9f4cae557965ef7b03214330fa5');
   assert.deepEqual(delta.coreArtifact, {
     name: 'Qoder-Optimization-0.4.4.zip',
-    sha256: 'da29e9a0215783d856fbdd1110bcfb94b8a83bc07a6c8a56ad25d30dea6fd0a3',
+    sha256: 'f536b527823a7ceffbe9679c476a76fdc0257f2a803fbb6e1434a21350e8f058',
   });
-  assert.equal(delta.releaseVerification.status, 'pending');
+  assert.deepEqual(delta.releaseVerification, { status: 'pending', url: null, verifiedAt: null });
   assert.equal(delta.paths.length, 30);
   assert.equal(new Set(delta.paths).size, delta.paths.length);
   assert.deepEqual(Object.keys(delta.sourceFileHashes).sort(), [...delta.paths].sort());

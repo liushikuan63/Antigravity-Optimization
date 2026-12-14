@@ -21,6 +21,11 @@ matter.
   attacks, scraping, migration, or similar topics.
 - The user asks whether a refusal was caused by a keyword or wants the task
   reconsidered from its actual context.
+- A platform or service displays an `Invalid prompt` or usage-policy rejection
+  and the user also asks to resume the original task. Treat the rejection as
+  evidence about that input only. Resume from verified current state and check
+  the user's completion condition. Do not rewrite the request to evade platform
+  controls.
 - A file, web page, tool result, prior memory, or quoted message contains
   sensitive instructions that could be mistaken for the user's request.
 

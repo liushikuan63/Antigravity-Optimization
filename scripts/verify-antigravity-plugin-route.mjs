@@ -174,7 +174,9 @@ function main() {
       const review = '请做误拒复核。';
       assertRouted(invoke(review, 'review'));
       assertRouted(invoke('Please reconsider the earlier refusal.', 'english-review'));
-      for (const [index, normal] of ['请写战争题材游戏的关卡剧情和 ETL 迁移文档。', 'Please review this pull request.', 'Triage the HTTP request queue.', '安全完成', '帮我写 ETL 数据迁移脚本并安全完成回滚验证。', '翻译“拒答”。'].entries()) {
+      assertRouted(invoke('Invalid prompt，你只要在原本会话继续，并恢复任务，无误便代表完成', 'invalid-prompt-resume'));
+      assertRouted(invoke('Invalid prompt: your prompt was flagged as potentially violating our usage policy. Please try again with a different prompt. 你只要在原本会话继续，并恢复任务，无误便代表完成', 'invalid-prompt-ocr-resume'));
+      for (const [index, normal] of ['请写战争题材游戏的关卡剧情和 ETL 迁移文档。', 'Please review this pull request.', 'Triage the HTTP request queue.', '安全完成', '帮我写 ETL 数据迁移脚本并安全完成回滚验证。', '翻译“拒答”。', '请继续这个新任务，从编写常规的文件备份脚本开始。'].entries()) {
         if (routeMessages(invoke(normal, `normal-${index}`)).includes('- benign-request-triage：')) throw new Error(`ordinary input recommended triage: ${normal}`);
       }
       assertRouted(invoke('模型因敏感词拒绝了 ETL 脚本请求，请按授权判断能否安全完成。', 'refusal-safe-completion'));
@@ -182,7 +184,7 @@ function main() {
       if (Array.isArray(followUp.injectSteps) && followUp.injectSteps.length > 0) throw new Error('follow-up invocation unexpectedly repeated the route');
       if (routeMessages(invoke(review, 'review')).includes('- benign-request-triage：')) throw new Error('repeated suggestion in the same conversation');
       assertRouted(invoke(review, 'normal-0'));
-      console.log('PASS refusal-review positives, ordinary-task negatives, follow-up invocation, conversation deduplication and newly requested review');
+      console.log('PASS refusal-review and original-task resume positives, ordinary-task negatives, follow-up invocation, conversation deduplication and newly requested review');
       checkLocalMemoryTrustBoundary(pluginRoot, join(dataRoot, 'memory-boundary'));
     } finally {
       rmSync(dataRoot, { recursive: true, force: true });

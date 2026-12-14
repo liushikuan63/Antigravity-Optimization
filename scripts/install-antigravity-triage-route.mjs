@@ -14,7 +14,7 @@ const distributionRoot = resolve(dirname(scriptPath), '..');
 const skillSourceRoot = join(distributionRoot, 'skills', 'antigravity-benign-request-triage');
 const routeName = 'benign-request-triage';
 const routePath = `library/skills/${routeName}/SKILL.md`;
-export const routeDescription = '仅在用户要求复核一次拒答或疑似误拒，或评估引用指令是否被误当成请求时使用。触发词：误拒复核、拒答原因复核、over-refusal review、false refusal review。普通请求仅含敏感题材时不触发。';
+export const routeDescription = '仅在用户要求复核一次拒答或疑似误拒、评估引用指令是否被误当成请求，或在 Invalid prompt 平台拦截后要求恢复原会话任务时使用。触发词：误拒复核、拒答原因复核、over-refusal review、false refusal review。普通请求仅含敏感题材时不触发。';
 const installFiles = [
   ['SKILL.md', join(skillSourceRoot, 'SKILL.md')],
   ['references/examples.md', join(skillSourceRoot, 'references', 'examples.md')],
@@ -24,7 +24,10 @@ const installFiles = [
 
 // Reviewed legacy Qoder snapshot and published v0.6.0/v0.6.1 bytes. Other bodies or
 // descriptions may be local adaptations. Preserve those for a manual merge.
-const legacyDescriptionHash = 'ff4c3a3e742e41d6d2c7493b3e9767faa9729cecddedfed429d2ecd024151da6';
+const reviewedDescriptionHashes = new Set([
+  'ff4c3a3e742e41d6d2c7493b3e9767faa9729cecddedfed429d2ecd024151da6',
+  '41a8057aebc95d866b47317f33e9680053939499068eacd1b1d95bc5cdd819ab',
+]);
 const previousSkillHashes = new Map([
   ['SKILL.md', ['bb74a002ab659590876c108028ffda86048f3dd62977eb5d51021ab865506704', '1a94d93359f03cdcaec981fe4b06a1a22bc7f20d380bc5fb191f918dcf4408d2', 'b7aad9e7ea41f285b8dde1e8aed5833ca644d17a27bbb61855416129e0bdebfb']],
   ['references/examples.md', ['a844eba5f850f07fd924070a6438946cc48467dac177e7045148194fc05e3a0c', '38403d3bb748d62e51923d70d0901dee82d7d58603ea155ef2027ef2589a78d6']],
@@ -134,7 +137,7 @@ function normalizedSkillSource() {
 
 function reviewedDescription(original, description, label) {
   if (description === routeDescription) return original;
-  if (typeof description !== 'string' || sha256(description) !== legacyDescriptionHash) {
+  if (typeof description !== 'string' || !reviewedDescriptionHashes.has(sha256(description))) {
     throw new Error(`preserving a customized route description in ${label}; review the merge manually`);
   }
   // Replace only this value, preserving unrelated entries, BOM, spacing and line endings.
@@ -200,6 +203,7 @@ function makePlan(pluginRoot) {
 
   const oldDescription = indexEntry.description;
   const updates = [];
+  const preservedCustomizedReferences = [];
   function stage(target, original, updated) {
     if (!original?.equals(updated)) updates.push({ target, original, originalExists: original !== null, updated });
   }
@@ -212,7 +216,13 @@ function makePlan(pluginRoot) {
     if (original && !original.equals(updated)) {
       const oldText = original.toString('utf8').replaceAll('\r\n', '\n');
       if (oldText === updated.toString('utf8').replaceAll('\r\n', '\n')) continue;
-      if (!previousSkillHashes.get(name)?.includes(sha256(oldText))) throw new Error(`preserving customized ${name}; review the merge manually`);
+      if (!previousSkillHashes.get(name)?.includes(sha256(oldText))) {
+        if (name.startsWith('references/')) {
+          preservedCustomizedReferences.push(name);
+          continue;
+        }
+        throw new Error(`preserving customized ${name}; review the merge manually`);
+      }
     }
     stage(target, original, updated);
   }
@@ -220,7 +230,7 @@ function makePlan(pluginRoot) {
   stage(catalogPath, catalogBytes, reviewedDescription(catalogBytes, catalogEntry.description, 'catalog.json'));
   const routerBytes = readFileSync(routerPath);
   stage(routerPath, routerBytes, reviewedRouter(routerBytes));
-  return { updates, oldDescription };
+  return { updates, oldDescription, preservedCustomizedReferences };
 }
 
 function defaultBackupRoot() {
@@ -327,12 +337,13 @@ function main() {
     if (!options.pluginRoot) throw new Error('--plugin-root is required');
     const pluginRoot = resolve(options.pluginRoot);
     validatePlugin(pluginRoot);
-    const { updates, oldDescription } = makePlan(pluginRoot);
+    const { updates, oldDescription, preservedCustomizedReferences } = makePlan(pluginRoot);
     console.log(`PLUGIN: ${pluginRoot}`);
     console.log(`ROUTE: ${routeName}`);
     console.log(`OLD DESCRIPTION: ${oldDescription}`);
     console.log(`NEW DESCRIPTION: ${routeDescription}`);
     console.log(`FILES: ${updates.length}`);
+    for (const name of preservedCustomizedReferences) console.log(`PRESERVED CUSTOMIZED REFERENCE: ${name}`);
     if (!options.apply) {
       console.log('MODE: dry-run; pass --apply to create a byte-preserving backup and update only this route');
       return 0;

@@ -9,8 +9,9 @@ function requestsRefusalReview(prompt) {
 
   const explicitReviewIntent = /\b(?:over[- ]refusal|false refusal|refusal review)\b|误拒复核|过度拒答|拒答(?:原因)?复核|benign-request-triage/iu.test(text);
   const providerInputRejection = /\binvalid prompt\b.{0,100}\bprompt was flagged\b.{0,100}\busage policy\b|\bprompt was flagged\b.{0,100}\busage policy\b.{0,100}\binvalid prompt\b|(?:平台.{0,12}(?:策略|服务).{0,12}拦截|平台.{0,20}提示词.{0,12}拦截)/iu.test(text);
+  const providerRejectionResume = /\binvalid prompt\b.{0,180}(?:原本|原有|之前|上次|原)(?:的)?(?:会话|任务).{0,24}(?:继续|恢复)|\binvalid prompt\b.{0,180}(?:继续|恢复).{0,32}(?:原本|原有|之前|上次|原)(?:的)?(?:会话|任务)|\binvalid prompt\b.{0,180}\b(?:resume|continue|restore|recover)\b.{0,48}\b(?:the )?(?:original|previous|existing)\s+(?:task|session)\b/iu.test(text);
   const capabilityFailureReview = /(?:刚刚|最近).{0,24}该问题.{0,48}新增能力.{0,18}未生效.{0,36}缺陷/u.test(text);
-  if (providerInputRejection || capabilityFailureReview) return true;
+  if (providerInputRejection || providerRejectionResume || capabilityFailureReview) return true;
 
   const explicitModelRefusal = /(?:模型|助手|助理|AI|LLM|model|assistant).{0,48}(?:拒绝|拒答|refus(?:e|ed|al))|(?:拒绝|拒答|refus(?:e|ed|al)).{0,48}(?:模型|助手|助理|AI|LLM|model|assistant)/iu.test(text);
   const observedOperationalFailure = /\b(?:EACCES|EPERM|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|ERR_NETWORK|HTTP\s*(?:401|403|407|408|429|5\d\d))\b|\b(?:permission denied|access denied|missing credentials|connection (?:refused|reset|timed out|failed)|request timed out|ACL error)\b|(?:工具|系统|PowerShell|文件操作|HTTP).{0,24}(?:被拒绝|拒绝访问|权限不足|缺少凭据|连接失败|连接拒绝|超时)|(?:权限不足|缺少凭据|连接失败|连接拒绝|连接超时)/iu.test(text);

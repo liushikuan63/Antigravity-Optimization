@@ -69,6 +69,9 @@ test('builder produces repeatable ZIP bytes and complete package manifests', () 
   assert.equal(typeof sourceManifest.sourceWorkingTreeDirty, 'boolean');
   assert.ok(/^[0-9a-f]{40}$/u.test(sourceManifest.sourceHead));
   assert.ok(sourceManifest.files.some((entry) => entry.path === 'skills/antigravity-benign-request-triage/references/examples.md'));
+  const routeIntentPath = 'skills/antigravity-benign-request-triage/scripts/route-intent.cjs';
+  const routeIntent = readFileSync(join(repositoryRoot, routeIntentPath));
+  assert.ok(sourceManifest.files.some((entry) => entry.path === routeIntentPath && entry.sha256 === createHash('sha256').update(routeIntent).digest('hex')));
   assert.ok(sourceManifest.files.some((entry) => entry.path === 'skills/antigravity-memory-security/SKILL.md'));
   const sourcePin = sourceManifest.sourcePins.qoderOptimization;
   assert.equal(sourcePin.version, 'v0.4.2');

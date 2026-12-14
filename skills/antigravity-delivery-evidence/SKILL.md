@@ -4,11 +4,15 @@ description: >-
   Review whether an Antigravity task's completion claims match its Plan, Files
   Changed, Walkthrough, and relevant Browser or Artifact evidence. 用于用户要求
   验收 Antigravity 任务、核对交付证据，或比较完成说明与实际变更和检查结果时。
+  Also use it when resuming an interrupted task and checking whether the original
+  user-defined completion conditions are satisfied.
 ---
 
 # Antigravity Delivery Evidence Review
 
 Use this skill when the user asks whether an Antigravity task is complete, wants its delivery evidence reviewed, or asks to reconcile the final report with the actual changes and checks. Do not activate it for ordinary implementation requests or general Antigravity setup questions. Use the built-in `agy-customizations` skill for customization discovery, rules, skills, plugins, hooks, or MCP configuration.
+
+When a platform rejection and a request to resume an existing task appear together, treat them as separate events. Continue from the verified workspace state and assess completion against the original user-defined conditions. A new session or the absence of another rejection does not establish completion.
 
 ## Review the requested outcome
 
