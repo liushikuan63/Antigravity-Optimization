@@ -104,6 +104,43 @@ test('builder produces repeatable ZIP bytes and complete package manifests', () 
   assert.equal(fileManifest.some((line) => /\/tests\//u.test(line)), false);
 });
 
+test('short-root ZIP extracts at a deep Windows destination and runs the packaged skill', () => {
+  const zip = join(temporaryRoot, 'short.zip');
+  const result = build(zip, '--short-root');
+  assert.equal(result.status, 0, result.stderr);
+
+  // A 115-character destination put the original tray scripts at 260 and 262 characters.
+  const destinationLength = 115;
+  const destination = join(temporaryRoot, 'deep'.padEnd(destinationLength - temporaryRoot.length - 1, 'x'));
+  const root = `ag-${version}`;
+  execFileSync('python', ['-m', 'zipfile', '-e', zip, destination], { windowsHide: true });
+  const unpacked = join(destination, root);
+  const manifest = JSON.parse(readFileSync(join(unpacked, 'SHARE-MANIFEST.json'), 'utf8'));
+  const standard = join(temporaryRoot, 'standard.zip');
+  const baseline = build(standard);
+  assert.equal(baseline.status, 0, baseline.stderr);
+  assert.deepEqual(manifest, inspectManifest(standard));
+  const hashes = readFileSync(`${zip}.files.sha256`, 'utf8').trim().split(/\r?\n/u);
+  assert.equal(hashes.length, manifest.files.length + 1);
+  const expected = new Set(manifest.files.map(file => root + '/' + file.path));
+  expected.add(root + '/SHARE-MANIFEST.json');
+  for (const line of hashes) {
+    const [digest, path] = line.split('  ');
+    assert.ok(expected.delete(path), path);
+    assert.ok(destinationLength + 1 + path.length < 260, path);
+    const bytes = readFileSync(join(destination, path));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), digest, path);
+  }
+  assert.equal(expected.size, 0);
+
+  const scripts = join(unpacked, 'skills', 'antigravity-learning-review', 'scripts');
+  const input = execFileSync(process.execPath, [join(scripts, 'replay-table-probe.cjs')], { windowsHide: true });
+  const report = execFileSync(process.execPath, [join(scripts, 'compare-probes.cjs')], {
+    input, encoding: 'utf8', windowsHide: true,
+  });
+  assert.equal(JSON.parse(report).selected, 'tol2');
+});
+
 test('release mode checks verified upstream pins and clean source identity', () => {
   const zip = join(temporaryRoot, 'release.zip');
   const dirty = execFileSync('git', ['-C', repositoryRoot, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' });

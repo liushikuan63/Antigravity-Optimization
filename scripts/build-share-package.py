@@ -225,7 +225,10 @@ def write_atomic(path: Path, content: bytes) -> None:
             temporary_path.unlink()
 
 
-def build_package(output_argument: str, force: bool = False, release: bool = False) -> tuple[Path, str, int]:
+def build_package(
+    output_argument: str, force: bool = False, release: bool = False, *, short_root: bool = False
+) -> tuple[Path, str, int]:
+    archive_root = f"ag-{VERSION}" if short_root else ARCHIVE_ROOT
     output_path = Path(output_argument).expanduser().resolve()
     if output_path.suffix.lower() != ".zip":
         raise ValueError("output path must end in .zip")
@@ -290,13 +293,13 @@ def build_package(output_argument: str, force: bool = False, release: bool = Fal
         with zipfile.ZipFile(temporary_zip, mode="w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
             for relative_path, content in source_contents:
                 archive.writestr(
-                    make_zip_info(f"{ARCHIVE_ROOT}/{relative_path.as_posix()}"),
+                    make_zip_info(f"{archive_root}/{relative_path.as_posix()}"),
                     content,
                     compress_type=zipfile.ZIP_DEFLATED,
                     compresslevel=9,
                 )
             archive.writestr(
-                make_zip_info(f"{ARCHIVE_ROOT}/SHARE-MANIFEST.json"),
+                make_zip_info(f"{archive_root}/SHARE-MANIFEST.json"),
                 manifest_bytes,
                 compress_type=zipfile.ZIP_DEFLATED,
                 compresslevel=9,
@@ -334,13 +337,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", required=True, help="output ZIP path outside the source checkout")
     parser.add_argument("--force", action="store_true", help="replace an existing ZIP and its manifests")
     parser.add_argument("--release", action="store_true", help="build from the clean source commit for a formal release")
+    parser.add_argument("--short-root", action="store_true", help="use ag-<version> for deep Windows extraction paths")
     return parser.parse_args()
 
 
 def main() -> int:
     arguments = parse_args()
     try:
-        output_path, zip_hash, file_count = build_package(arguments.output, force=arguments.force, release=arguments.release)
+        output_path, zip_hash, file_count = build_package(
+            arguments.output, force=arguments.force, release=arguments.release, short_root=arguments.short_root
+        )
     except (OSError, ValueError, zipfile.BadZipFile) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2

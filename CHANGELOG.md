@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `--short-root` to the ZIP builder for deep Windows extraction paths. The compatibility archive shortens the outer folder to `ag-v0.6.3/` and preserves each skill's relative paths.
 - Add `antigravity-learning-review` with an offline comparison CLI, a replay using the delivery skill's measurements, and workspace-scoped counterexample and retraction handling. Reuse the memory review boundary before any authorized recording.
 
 ## v0.6.3
