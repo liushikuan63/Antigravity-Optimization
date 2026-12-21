@@ -46,6 +46,8 @@ For table-layout evidence, use the packaged [`table-layout-checklist.md`](refere
 
 ## Report findings
 
+When the user also asks to learn from a missed check, use `antigravity-learning-review` if available. Carry over the Plan criteria, revision, Walkthrough, Artifact references, and a passing control so proposed checks can be tested against the same task.
+
 Use a compact mapping from each acceptance condition to the implementation and evidence that supports it. Mark each item **verified**, **partially verified**, **unverified**, or **failed**, with a short reason and the evidence source. Keep missing evidence separate from a confirmed defect.
 
 State which user-visible outcomes were actually observed, which technical checks ran, and which compatibility boundaries remain untested. If the user also requested a fix, proceed through the repository's normal workflow and re-check the affected evidence after the change. Do not claim completion based only on Antigravity's summary or the presence of an artifact.

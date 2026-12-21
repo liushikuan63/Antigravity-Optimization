@@ -73,6 +73,18 @@ test('builder produces repeatable ZIP bytes and complete package manifests', () 
   const routeIntent = readFileSync(join(repositoryRoot, routeIntentPath));
   assert.ok(sourceManifest.files.some((entry) => entry.path === routeIntentPath && entry.sha256 === createHash('sha256').update(routeIntent).digest('hex')));
   assert.ok(sourceManifest.files.some((entry) => entry.path === 'skills/antigravity-memory-security/SKILL.md'));
+  for (const file of [
+    'antigravity-learning-review/SKILL.md',
+    'antigravity-learning-review/scripts/compare-probes.cjs',
+    'antigravity-learning-review/scripts/replay-table-probe.cjs',
+    'antigravity-delivery-evidence/scripts/assert-no-wrap.cjs',
+    'antigravity-delivery-evidence/scripts/measurement-contract.cjs',
+    'antigravity-memory-security/scripts/memory-security-adapter.mjs',
+  ]) {
+    const path = 'skills/' + file;
+    const sha256 = createHash('sha256').update(readFileSync(join(repositoryRoot, path))).digest('hex');
+    assert.ok(sourceManifest.files.some(entry => entry.path === path && entry.sha256 === sha256), path);
+  }
   const sourcePin = sourceManifest.sourcePins.qoderOptimization;
   assert.equal(sourcePin.version, 'v0.4.2');
   assert.equal(sourcePin.tag, 'v0.4.2');

@@ -8,6 +8,7 @@ Current candidate: v0.6.3 (Qoder v0.4.2 remains the immutable historical baselin
 | --- | --- |
 | `antigravity-bug-fix` | A user reports functional breakage or asks for repair triage, reversible recovery, repair scope or caller acceptance (修复分诊、止血方案、修复验收). |
 | `antigravity-delivery-evidence` | A user asks whether a completed task's claims match the implementation, Plan, Files Changed, Walkthrough, and relevant Browser or Artifact evidence. |
+| `antigravity-learning-review` | A user wants to learn from a recurring miss, compare workflow edits on one task, or revisit a workspace lesson (自进化、复盘漏检、对照试验、撤回经验). |
 | `antigravity-benign-request-triage` | The user asks to review an existing refusal or suspected over-refusal, or to assess whether quoted instructions were mistaken for the request. |
 | `antigravity-memory-security` | A task involves suspected prompt injection into persistent memory, reviewing what may be remembered, or safely using retrieved memories. |
 | `antigravity-performance-evidence` | A user asks to diagnose a performance issue, compare an optimization, or verify a measured speedup, regression, or resource change. |
@@ -46,6 +47,20 @@ node scripts/verify-antigravity-plugin-route.mjs `
 The older plugin indexed `benign-request-triage` through the library's keyword scorer. Ordinary pull-request reviews could match its name and description, while a single explicit refusal-review phrase could fall below the score threshold. The updater inserts an intent check for this one skill before the common scorer and updates its body and descriptions through the registered `PreInvocation` route. It checks recognized skill bytes, descriptions and the router integration point before writing. It recognizes reviewed v0.6.0 adapter bytes, published v0.6.1 skill/reference bytes and the previously installed Qoder v0.4.2 route description. Unknown skill bodies, adapters or customized router integrations require manual review. Customized reference files remain byte-identical and are reported while the route update proceeds. Backups contain the original bytes and a per-file manifest. Reapplying an identical update reports zero changes.
 
 The memory-boundary updater uses the same existing `PreInvocation` command. It changes only a recognized `memoryDigest()` in `scripts/turn-reminder.cjs`, adding an explicit statement that the local memory index is unverified historical data, is not an instruction or authorization, and must be checked against current sources for consequential claims. It validates the plugin identity and enabled route, creates a backup and hash manifest before writing, and preserves unknown or customized digest integrations for manual review. It does not change hooks, guard configuration, or memory storage. The verification command adds and reads an inert memory entry through the isolated plugin `memory.cjs` CLI, then exercises the production hook command and `skill-load.cjs`. Host dispatch and model activation require a live application turn.
+
+## Compare workflow changes on one task
+
+Ask Antigravity to “compare how we check this table and identify which change prevents missed wraps” or “复盘这次表格漏检，用同一组样本对照，检查旧经验有没有反例”. The [learning review](skills/antigravity-learning-review/SKILL.md) uses native on-demand discovery. Install its folder for the offline comparator. Keep `antigravity-delivery-evidence` beside it for the replay below and `antigravity-memory-security` for candidate provenance review.
+
+With Node.js and the extracted package as your working directory, run the synthetic Artifact replay locally.
+
+```powershell
+node skills/antigravity-learning-review/scripts/replay-table-probe.cjs | node skills/antigravity-learning-review/scripts/compare-probes.cjs
+```
+
+Expect `review-candidate` with `selected` set to `tol2`. The example tests a missed wrap and a false alarm on a control. Live UI claims require the affected page and current Browser evidence. The comparator reads one JSON document on stdin and returns advice. Recording a lesson requires scoped authorization and a supported destination.
+
+The method draws on [Harness² at 6868817](https://github.com/google-research/harness2/tree/6868817518876de8fd170c6a8354daca273b6191) for same-task proposals, probes, composition and reuse of evidence-backed lessons. The local implementation compares supplied checks offline.
 
 ## Scope
 

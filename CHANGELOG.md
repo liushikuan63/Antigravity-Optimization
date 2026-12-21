@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add `antigravity-learning-review` with an offline comparison CLI, a replay using the delivery skill's measurements, and workspace-scoped counterexample and retraction handling. Reuse the memory review boundary before any authorized recording.
+
 ## v0.6.3
 
 - Add on-demand Windows update, GitHub Actions quota, WebView2, Electron spinner, HID, realtime WebSocket/MQ, SPA-loading and static-asset triage skills. Preserve the boundaries between protocol-defined echo and arbitrary frames, isolated test-broker injection and production authorization, host-specific process ownership, external tools, and unavailable device scripts.

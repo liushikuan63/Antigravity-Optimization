@@ -13,6 +13,7 @@ const skillNames = readdirSync(skillsDirectory)
   .sort();
 const discoveryDescriptionSkills = [
   'antigravity-benign-request-triage',
+  'antigravity-learning-review',
   'antigravity-memory-security',
   'desktop-update-push-triage',
   'diagnose-github-actions-quota',

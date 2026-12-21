@@ -18,7 +18,7 @@ const names = [
 test('specialist skills expose native discovery metadata and the existing README index', () => {
   const readme = read('README.md');
   for (const name of names) {
-    const text = read(`skills/${name}/SKILL.md`);
+    const text = read(`skills/${name}/SKILL.md`).replaceAll('\r\n', '\n');
     assert.ok(text.startsWith(`---\nname: ${name}\n`), name);
     assert.ok(readme.includes(`| \`${name}\` |`), name);
   }
