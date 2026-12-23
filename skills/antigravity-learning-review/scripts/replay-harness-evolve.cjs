@@ -150,6 +150,7 @@ function runReplay() {
     candidates: { candA: validTree, candB: altTree },
   });
   assert.equal(validAudit.ok, true, 'valid surface audit must pass: ' + validAudit.errors.join('; '));
+  assert.equal(validAudit.census.scripts, 6);
   assert.equal(validAudit.untriggeredSkills.length, 0);
   assert.equal(validAudit.danglingScripts.length, 0);
   assert.equal(validAudit.leakage.ok, true);

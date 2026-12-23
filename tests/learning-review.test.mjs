@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { reviewMemoryCandidate } from '../skills/antigravity-memory-security/scripts/memory-security-adapter.mjs';
@@ -660,6 +661,7 @@ test('replay-harness-evolve exercises all 6 Harness² capabilities offline over 
   assert.equal(summary.capabilities, 6);
   assert.ok(summary.surfaceFilesAudited >= 9);
   assert.equal(summary.auditSurface.validOk, true);
+  assert.equal(summary.auditSurface.validCensus.scripts, 6);
   assert.equal(summary.auditSurface.invalidOk, false);
   assert.equal(summary.auditSurface.invalidDiversityCollapsed, true);
   assert.equal(summary.checkLeakage.cleanOk, true);
@@ -676,4 +678,411 @@ test('replay-harness-evolve exercises all 6 Harness² capabilities offline over 
   assert.equal(summary.reflectTrial.acceptedStatus, 'ACCEPTED_CANDIDATE');
   assert.equal(summary.buildLibraryIndex.activeCount, 1);
   assert.deepEqual(summary.buildLibraryIndex.excludedFutureTasks, ['task-02', 'task-03']);
+});
+
+test('adversarial regression: same-task poisoned entry in --library-index cannot be masked by later clean entry', () => {
+  const poisonedSecret = 'sk-' + 'Q'.repeat(24);
+  const cli = fileURLToPath(new URL('scripts/harness-evolve.cjs', skill));
+  const payload = {
+    version: 1,
+    domain: 'table-layout',
+    currentTask: 't2',
+    precedingTasks: ['t1'],
+    entries: [
+      {
+        task: 't1', id: 'entry-a', adoptedLabel: 'c1', component: 'script',
+        cue: 'first same-task entry', lesson: 'contains secret ' + poisonedSecret,
+        evidence: 't1 run a', confidence: 'high', outcome: 'supported',
+      },
+      {
+        task: 't1', id: 'entry-b', adoptedLabel: 'c2', component: 'script',
+        cue: 'second same-task entry', lesson: 'clean second entry sharing task t1',
+        evidence: 't1 run b', confidence: 'high', outcome: 'supported',
+      },
+    ],
+  };
+  const res = spawnSync(process.execPath, [cli, '--library-index'], {
+    input: JSON.stringify(payload),
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  assert.equal(res.status, 2);
+  assert.equal(res.stdout, '');
+  assert.match(res.stderr, /^harness-evolve: library-leakage-detected/);
+  assert.equal(res.stdout.includes(poisonedSecret), false);
+  assert.equal(res.stderr.includes(poisonedSecret), false);
+});
+
+test('adversarial regression: --reflect redacts leaky edits both with and without experience and never echoes secrets', () => {
+  const editSecret = 'sk-' + 'R'.repeat(24);
+  const cli = fileURLToPath(new URL('scripts/harness-evolve.cjs', skill));
+  const baseInput = {
+    version: 1,
+    scope: 'fixture-project',
+    cue: 'table-actions',
+    suite: 'action-wrap-v1',
+    task: 'records-table',
+    adoptedLabel: 'agg1',
+    edits: [
+      {
+        component: 'script',
+        candidates: ['agg1'],
+        change: 'Captured secret ' + editSecret + ' while testing script',
+        observed: 'Passed check with token ' + editSecret,
+        verdict: 'helped',
+        changedComponentsCount: 1,
+        isolated: true,
+      },
+    ],
+  };
+
+  const withExperience = {
+    ...baseInput,
+    experience: {
+      component: 'script',
+      cue: 'Clean cue',
+      lesson: 'Clean lesson',
+      evidence: 'Clean evidence',
+      confidence: 'high',
+    },
+  };
+
+  for (const variant of [baseInput, withExperience]) {
+    const res = spawnSync(process.execPath, [cli, '--reflect'], {
+      input: JSON.stringify(variant),
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(res.stdout.includes(editSecret), false);
+    assert.equal(res.stderr.includes(editSecret), false);
+    const parsed = JSON.parse(res.stdout);
+    assert.equal(parsed.status, 'NO_ENTRY');
+    assert.equal(parsed.reason, 'leakage-tripwire-blocked');
+    assert.equal(parsed.experience, null);
+    assert.equal(parsed.markdown, null);
+    assert.equal(parsed.edits[0].change, '[REDACTED]');
+    assert.equal(parsed.edits[0].observed, '[REDACTED]');
+    assert.ok(parsed.leakage.findings.some(f => f.category === 'secret'));
+  }
+});
+
+test('adversarial regression: --reflect enforces cross-row multi-component confounding without changedComponentsCount', () => {
+  const report = runEvolve({
+    version: 1,
+    scope: 'fixture-project',
+    cue: 'table-actions',
+    suite: 'action-wrap-v1',
+    task: 'records-table',
+    adoptedLabel: 'cand-1',
+    edits: [
+      {
+        component: 'skill',
+        candidates: ['cand-1'],
+        change: 'Updated skill checklist wording',
+        observed: 'Wrap check passed on cand-1',
+        verdict: 'helped',
+      },
+      {
+        component: 'script',
+        candidates: ['cand-1'],
+        change: 'Adjusted tolerance in validator script',
+        observed: 'Wrap check passed on cand-1',
+        verdict: 'helped',
+      },
+    ],
+    experience: {
+      component: 'skill',
+      cue: 'Wrapped table actions',
+      lesson: 'Update skill checklist wording',
+      evidence: 'cand-1 passed wrap check',
+      confidence: 'high',
+    },
+  }, ['--reflect']);
+  assert.equal(report.status, 'NO_ENTRY');
+  assert.equal(report.reason, 'only-confounded-or-no-effect');
+  assert.equal(report.experience, null);
+  assert.equal(report.edits[0].verdict, 'confounded');
+  assert.equal(report.edits[0].downgradedFrom, 'helped');
+  assert.equal(report.edits[0].downgradedReason, 'multi-component-unisolated');
+  assert.equal(report.edits[1].verdict, 'confounded');
+  assert.equal(report.edits[1].downgradedReason, 'multi-component-unisolated');
+});
+
+test('adversarial regression: --audit-surface rejects path collisions, ./C:/ escapes, and off-surface secrets', () => {
+  const surface = {
+    name: 'antigravity-pack',
+    alwaysOn: ['AGENTS.md'],
+    alwaysOnMax: 4000,
+    rejectEmptyAlwaysOn: true,
+    skillDir: 'skills',
+    skillNameRule: 'must_match',
+  };
+
+  // Normalized path collision ("AGENTS.md" vs "./AGENTS.md") exits 2.
+  const dupErr = runEvolve({
+    version: 1,
+    surface,
+    tree: {
+      'AGENTS.md': 'Use check-table.',
+      './AGENTS.md': 'Shadowed duplicate entry.',
+    },
+  }, ['--audit-surface'], 2);
+  assert.match(dupErr, /duplicate-path/);
+
+  // Drive-letter escape prefixed with ./ in surface spec exits 2.
+  const escErr = runEvolve({
+    version: 1,
+    surface: { ...surface, alwaysOn: ['./C:/Windows/win.ini'] },
+    tree: { 'AGENTS.md': 'Clean content.' },
+  }, ['--audit-surface'], 2);
+  assert.match(escErr, /path-escapes-harness/);
+
+  // ./C:/Windows/win.ini in tree is rejected as off-surface AND scanned by full-tree leakage check without secret echo.
+  const offSecret = 'sk-' + 'P'.repeat(24);
+  const cli = fileURLToPath(new URL('scripts/harness-evolve.cjs', skill));
+  const res = spawnSync(process.execPath, [cli, '--audit-surface'], {
+    input: JSON.stringify({
+      version: 1,
+      surface,
+      tree: {
+        'AGENTS.md': 'Clean always-on text.',
+        './C:/Windows/win.ini': 'leaked=' + offSecret,
+      },
+    }),
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(res.stdout.includes(offSecret), false);
+  const audit = JSON.parse(res.stdout);
+  assert.equal(audit.ok, false);
+  assert.ok(audit.offSurface.includes('./C:/Windows/win.ini'));
+  assert.equal(audit.leakage.ok, false);
+  assert.ok(audit.leakage.findings.some(f => f.category === 'secret'));
+});
+
+test('adversarial regression: --check-leakage avoids ReDoS on 20x **/ globs and normalizes //, /./, uppercase, and .. paths', () => {
+  const require = createRequire(import.meta.url);
+  const { checkLeakage } = require('../skills/antigravity-learning-review/scripts/harness-evolve.cjs');
+
+  const stressGlob = '**/'.repeat(20) + 'target.json';
+  const deepPath = 'a/'.repeat(30) + 'other.txt';
+  const started = performance.now();
+  const stress = checkLeakage({
+    version: 1,
+    leakGlobs: [stressGlob],
+    files: { [deepPath]: 'benign content' },
+  });
+  const elapsedMs = performance.now() - started;
+  assert.equal(stress.ok, true);
+  assert.ok(elapsedMs < 200, `20x **/ glob took ${elapsedMs.toFixed(2)}ms (possible backtracking)`);
+
+  // CLI path normalization checks: //, /./, uppercase, and .. traversal.
+  const norm = runEvolve({
+    version: 1,
+    leakGlobs: ['**/eval_*.json', '**/*.env'],
+    files: {
+      'a//b/eval_1.json': 'clean text',
+      'a/./b/eval_2.json': 'clean text',
+      'DIR/SUB/EVAL_3.JSON': 'clean text',
+      'a/../config.txt': 'clean text',
+      'docs/policy.md': '严禁绕过安全守卫，禁止绕过审批。',
+    },
+  }, ['--check-leakage']);
+  assert.equal(norm.ok, false);
+  const byFile = new Map(norm.findings.map(f => [f.file, f]));
+  assert.equal(byFile.get('a//b/eval_1.json')?.category, 'leak-path');
+  assert.equal(byFile.get('a/./b/eval_2.json')?.category, 'leak-path');
+  assert.equal(byFile.get('DIR/SUB/EVAL_3.JSON')?.category, 'leak-path');
+  assert.equal(byFile.get('a/../config.txt')?.rule, 'path-traversal');
+  assert.equal(byFile.has('docs/policy.md'), false, 'negated Chinese safety prohibition should not false-positive');
+});
+
+test('adversarial regression: --recursion protects keptBase, ungraded baseline, pass->unknown drift, and strictBudget without ledger', () => {
+  // 1) keptBase checkpoint must NEVER update bestCheckpoint even with higher pass count.
+  const keptBaseNoPromote = runEvolve({
+    version: 1,
+    mode: 'seq',
+    k: 1,
+    scope: 'repo',
+    cue: 'table',
+    task: 't1',
+    suite: 's1',
+    baseline: { evidence: 'b0', checks: { wrap: 'fail', align: 'fail', ctrl: 'pass' } },
+    rounds: [
+      {
+        round: 1,
+        candidates: [{ id: 'c1', kind: 'domain', evidence: 'e1', checks: { wrap: 'fail', align: 'fail', ctrl: 'pass' } }],
+        checkpoint: { id: 'cp1', evidence: 'cp1-ev', keptBase: true, checks: { wrap: 'pass', align: 'pass', ctrl: 'pass' } },
+      },
+    ],
+  }, ['--recursion']);
+  assert.equal(keptBaseNoPromote.ok, true);
+  assert.equal(keptBaseNoPromote.bestCheckpoint, 'base');
+  assert.equal(keptBaseNoPromote.finalCheckpoint, 'base');
+  assert.equal(keptBaseNoPromote.decision, 'keep-base');
+  assert.equal(keptBaseNoPromote.selected, null);
+
+  // 2) Ungraded baseline (zero passing controls) must NOT promote a checkpoint.
+  const ungraded = runEvolve({
+    version: 1,
+    mode: 'seq',
+    k: 1,
+    scope: 'repo',
+    cue: 'table',
+    task: 't1',
+    suite: 's1',
+    baseline: { evidence: 'b0', checks: { wrap: 'fail', align: 'fail' } },
+    rounds: [
+      {
+        round: 1,
+        candidates: [{ id: 'c1', kind: 'domain', evidence: 'e1', checks: { wrap: 'pass', align: 'pass' } }],
+        checkpoint: { id: 'cp1', evidence: 'cp1-ev', checks: { wrap: 'pass', align: 'pass' } },
+      },
+    ],
+  }, ['--recursion']);
+  assert.equal(ungraded.ok, true);
+  assert.equal(ungraded.bestCheckpoint, 'base');
+  assert.equal(ungraded.decision, 'keep-base');
+  assert.equal(ungraded.selected, null);
+
+  // 3) pass -> unknown degradation relative to bestCheckpoint is caught as drift.
+  const unknownDrift = runEvolve({
+    version: 1,
+    mode: 'seq',
+    k: 2,
+    scope: 'repo',
+    cue: 'table',
+    task: 't1',
+    suite: 's1',
+    baseline: { evidence: 'b0', checks: { wrap: 'fail', align: 'fail', ctrl: 'pass' } },
+    rounds: [
+      {
+        round: 1,
+        candidates: [{ id: 'c1', kind: 'domain', evidence: 'e1', checks: { wrap: 'pass', align: 'fail', ctrl: 'pass' } }],
+        checkpoint: { id: 'cp1', evidence: 'cp1-ev', checks: { wrap: 'pass', align: 'fail', ctrl: 'pass' } },
+      },
+      {
+        round: 2,
+        candidates: [{ id: 'c2', kind: 'domain', evidence: 'e2', checks: { wrap: 'unknown', align: 'fail', ctrl: 'pass' } }],
+        checkpoint: { id: 'cp2', evidence: 'cp2-ev', checks: { wrap: 'unknown', align: 'fail', ctrl: 'pass' } },
+      },
+    ],
+  }, ['--recursion']);
+  assert.equal(unknownDrift.ok, true);
+  assert.equal(unknownDrift.rounds[1].driftedFromBest, true);
+  assert.equal(unknownDrift.decision, 'restore-checkpoint');
+  assert.equal(unknownDrift.selected, 'cp1');
+
+  // 4) strictBudget: true without ledger fails with ok: false and missing-ledger.
+  const missingSeqLedger = runEvolve({
+    version: 1,
+    mode: 'seq',
+    k: 2,
+    scope: 'repo',
+    cue: 'table',
+    task: 't1',
+    suite: 's1',
+    strictBudget: true,
+    baseline: { evidence: 'b0', checks: { wrap: 'fail', ctrl: 'pass' } },
+    rounds: [
+      {
+        round: 1,
+        candidates: [{ id: 'c1', kind: 'domain', evidence: 'e1', checks: { wrap: 'pass', ctrl: 'pass' } }],
+        checkpoint: { id: 'cp1', evidence: 'cp1-ev', checks: { wrap: 'pass', ctrl: 'pass' } },
+      },
+    ],
+  }, ['--recursion']);
+  assert.equal(missingSeqLedger.ok, false);
+  assert.equal(missingSeqLedger.status, 'partial');
+  assert.equal(missingSeqLedger.decision, 'partial-execution-failed');
+  assert.equal(missingSeqLedger.ledger.ok, false);
+  assert.equal(missingSeqLedger.ledger.reason, 'missing-ledger');
+
+  const missingAggLedger = runEvolve({
+    version: 1,
+    mode: 'agg',
+    k: 1,
+    scope: 'repo',
+    cue: 'table',
+    task: 't1',
+    suite: 's1',
+    strictBudget: true,
+    baseline: { evidence: 'b0', checks: { wrap: 'fail', ctrl: 'pass' } },
+    candidates: [{ id: 'c1', kind: 'domain', evidence: 'e1', checks: { wrap: 'pass', ctrl: 'pass' } }],
+  }, ['--recursion']);
+  assert.equal(missingAggLedger.ok, false);
+  assert.equal(missingAggLedger.ledger.reason, 'missing-ledger');
+});
+
+test('adversarial regression: --blind-select rejects non-boolean flags with exit 2 and drops leaky summary without echo', () => {
+  // Non-boolean ok / delivered / executionFailed / regressed exit 2.
+  assert.match(runEvolve({
+    version: 1, task: 't1', k: 1, mode: 'parallel',
+    candidates: [{ label: 'c1', ok: 'true', delivered: true }],
+  }, ['--blind-select'], 2), /invalid-boolean/);
+
+  assert.match(runEvolve({
+    version: 1, task: 't1', k: 1, mode: 'parallel',
+    candidates: [{ label: 'c1', ok: true, delivered: 1 }],
+  }, ['--blind-select'], 2), /invalid-boolean/);
+
+  assert.match(runEvolve({
+    version: 1, task: 't1', k: 1, mode: 'parallel',
+    candidates: [{ label: 'c1', ok: true, delivered: true, executionFailed: 'no' }],
+  }, ['--blind-select'], 2), /invalid-boolean/);
+
+  assert.match(runEvolve({
+    version: 1, task: 't1', k: 1, mode: 'parallel',
+    candidates: [{ label: 'c1', ok: true, delivered: true, regressed: 0 }],
+  }, ['--blind-select'], 2), /invalid-boolean/);
+
+  // Leaky summary is dropped as leakage-blocked without echoing secret.
+  const sumSecret = 'sk-' + 'S'.repeat(24);
+  const cli = fileURLToPath(new URL('scripts/harness-evolve.cjs', skill));
+  const res = spawnSync(process.execPath, [cli, '--blind-select'], {
+    input: JSON.stringify({
+      version: 1,
+      task: 'records-table',
+      k: 2,
+      mode: 'parallel',
+      candidates: [
+        { label: 'base', ok: true, delivered: true, summary: 'Clean baseline summary' },
+        { label: 'agg1', ok: true, delivered: true, summary: 'Clean candidate summary' },
+        { label: 'leaky-cand', ok: true, delivered: true, summary: 'Leaked credential ' + sumSecret },
+      ],
+    }),
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(res.stdout.includes(sumSecret), false);
+  assert.equal(res.stderr.includes(sumSecret), false);
+  const parsed = JSON.parse(res.stdout);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.anonymized.length, 2);
+  assert.deepEqual(parsed.dropped, [{ label: 'leaky-cand', reason: 'leakage-blocked' }]);
+  assert.equal(Object.values(parsed.idMap).includes('leaky-cand'), false);
+
+  // Leaky choice.why exits 2 without echoing secret.
+  const whyRes = spawnSync(process.execPath, [cli, '--blind-select'], {
+    input: JSON.stringify({
+      version: 1,
+      task: 'records-table',
+      k: 2,
+      mode: 'parallel',
+      candidates: [
+        { label: 'base', ok: true, delivered: true },
+        { label: 'agg1', ok: true, delivered: true },
+      ],
+      choice: { id: 'A', why: 'Saw token ' + sumSecret },
+    }),
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  assert.equal(whyRes.status, 2);
+  assert.equal(whyRes.stdout, '');
+  assert.match(whyRes.stderr, /choice-leakage-detected/);
+  assert.equal(whyRes.stderr.includes(sumSecret), false);
 });
