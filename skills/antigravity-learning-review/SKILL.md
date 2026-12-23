@@ -46,6 +46,32 @@ Compare 1–6 candidates (`kind` is `general` or `domain`) using 2–24 identica
 - `probe-composition` calls for a separate run containing the compatible changes in `composeFrom`. Add `composition` with a new `id`, `from` set to those IDs and its own `task`, `suite`, `evidence` and `checks`. Rerun the comparator. Keep a combination pending until measured.
 - `review-candidate` and `review-composition` identify a proposed `selected` change. Inspect the individual execution differences. If multiple edits or conditions changed together, isolate the cause or leave attribution open. A selection grants no permission to deploy or persist.
 
+## Harness² recursive self-evolution workflow
+
+When evolving workflow harnesses across multiple components, rounds, or parallel candidates, use [the offline Harness² evolution analyzer](scripts/harness-evolve.cjs). It is a pure read-only, zero-dependency analyzer (zero file writes, zero subprocesses, zero network calls) accepting one UTF-8 JSON document on stdin and returning exit `2` on invalid input, oversized payloads, or duplicate/escaped JSON keys.
+
+### 8-component cost hierarchy
+
+Prefer cheaper, on-demand levers over always-on prompt prose:
+
+`skill` (1) > `script` (2) > `subagent` (3) > `hook-plugin` (4) > `tool-guidance` (5) > `memory` (6) > `guardrails` (7) > `always-on-rules` (8).
+
+When always-on instructions grow (`alwaysOnCharDelta > 0`), trim older prose or demote task-specific checks into an on-demand skill, script, subagent, or hook before proposing adoption.
+
+### Six offline gates (`scripts/harness-evolve.cjs`)
+
+1. **Editable surface & always-on budget audit (`node scripts/harness-evolve.cjs --audit-surface`)**: checks that every candidate file stays inside the declared editable surface, enforces `alwaysOnMax`, catches untriggered skills omitted from always-on text, validates skill/subagent frontmatter and `hooks.json`, rejects dangling script invocations, runs the anti-leakage scan, tracks `alwaysOnCharDelta`, and detects collapsed candidate diversity (`treeDiversity`).
+2. **Answer-free & anti-injection leakage tripwire (`node scripts/harness-evolve.cjs --check-leakage`)**: blocks grader-verdict artifacts, matched `leakGlobs`, credential patterns, and prompt-injection payloads across candidate files without echoing matched secret strings in findings.
+3. **Parallel/sequential recursion & budget ledger (`node scripts/harness-evolve.cjs --recursion`)**: evaluates parallel (`agg`) candidate branches + finals or sequential (`seq`) multi-round checkpoints. Detects checkpoint drift in sequential mode (`restore-checkpoint`), keeps `executionFailed`, `fellBack`, and `keptBase` stages separate, checks candidate profile diversity, and verifies the rollout/session budget ledger (exact `4k` rollouts and `3k` sessions when `strictBudget` is enabled, rejecting duplicate labels).
+4. **Deterministic blind selection (`node scripts/harness-evolve.cjs --blind-select`)**: drops `executionFailed`, non-delivering, and control-regressed candidates, assigns deterministic SHA-1-seeded anonymized labels (`A`, `B`, ...) for blind comparison, and triggers a non-gradable neutral fallback (`neutral-fallback`, preferring `base`) if the selector returns an invalid ID.
+5. **Per-component attribution & anti-poisoning gate (`node scripts/harness-evolve.cjs --reflect`)**: attributes changes across the 8 components and enforces the Harness² anti-poisoning invariant—unisolated multi-component `helped`/`hurt` rows are automatically downgraded to `confounded`. Lessons backed only by confounded or no-effect rows, missing required fields, or failing the leakage tripwire return `NO_ENTRY`; isolated evidence returns `ACCEPTED_CANDIDATE` (advisory only, never auto-persisted).
+6. **Per-domain prefix-causal experience library (`node scripts/harness-evolve.cjs --library-index`)**: compiles a domain-scoped markdown index retaining only `precedingTasks` (excluding `currentTask` and future tasks to block hindsight leakage), suspends any entry whose ID carries a `regressed` or `retracted` record, and rejects leaked content.
+
+Verify the analyzer and all six gates offline with:
+
+- `node scripts/harness-evolve.cjs --selftest`
+- `node scripts/replay-harness-evolve.cjs` (runs a read-only synthetic replay over actual files from `antigravity-learning-review` and `antigravity-delivery-evidence` across all six gates and prints a structured JSON summary).
+
 ## Reuse, counterexamples and rollback
 
 Report the trigger, actual edit, affected checks, supporting and contrary evidence, scope and rollback. Treat `observations` as proposed evidence rows. Verify each row against the run and the edit that explains it, including rejected candidates. Keep the lesson specific to the tested conditions and retain the evidence mapping for a later review.

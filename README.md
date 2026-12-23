@@ -54,15 +54,17 @@ The memory-boundary updater uses the same existing `PreInvocation` command. It c
 
 Ask Antigravity to “compare how we check this table and identify which change prevents missed wraps” or “复盘这次表格漏检，用同一组样本对照，检查旧经验有没有反例”. The [learning review](skills/antigravity-learning-review/SKILL.md) uses native on-demand discovery. Install its folder for the offline comparator. Keep `antigravity-delivery-evidence` beside it for the replay below and `antigravity-memory-security` for candidate provenance review.
 
-With Node.js and the extracted package as your working directory, run the synthetic Artifact replay locally.
+With Node.js and the extracted package as your working directory, run the synthetic Artifact replay and the Harness² self-evolution replay locally.
 
 ```powershell
 node skills/antigravity-learning-review/scripts/replay-table-probe.cjs | node skills/antigravity-learning-review/scripts/compare-probes.cjs
+node skills/antigravity-learning-review/scripts/harness-evolve.cjs --selftest
+node skills/antigravity-learning-review/scripts/replay-harness-evolve.cjs
 ```
 
-Expect `review-candidate` with `selected` set to `tol2`. The example tests a missed wrap and a false alarm on a control. Live UI claims require the affected page and current Browser evidence. The comparator reads one JSON document on stdin and returns advice. Recording a lesson requires scoped authorization and a supported destination.
+Expect `review-candidate` with `selected` set to `tol2` from `compare-probes.cjs`, `PASS harness-evolve.cjs --selftest (checks=6)` from `--selftest`, and `"ok": true` across all 6 capabilities from `replay-harness-evolve.cjs`. The table example tests a missed wrap and a false alarm on a control. Live UI claims require the affected page and current Browser evidence. Both `compare-probes.cjs` and `harness-evolve.cjs` are pure read-only offline analyzers that read one JSON document on stdin and return advice without writing files, spawning subprocesses, or calling the network. Recording a lesson requires scoped authorization and a supported destination.
 
-The method draws on [Harness² at 6868817](https://github.com/google-research/harness2/tree/6868817518876de8fd170c6a8354daca273b6191) for same-task proposals, probes, composition and reuse of evidence-backed lessons. The local implementation compares supplied checks offline.
+The method draws on [Harness² at 6868817](https://github.com/google-research/harness2/tree/6868817518876de8fd170c6a8354daca273b6191) for same-task proposals, probes, composition, editable-surface and always-on budget auditing (`--audit-surface`), answer-free anti-leakage and anti-injection tripwires (`--check-leakage`), parallel/sequential recursion with budget ledgers (`--recursion`), deterministic SHA-1 blind selection with neutral fallback (`--blind-select`), per-component `confounded`/`NO_ENTRY` attribution (`--reflect`), and prefix-causal domain experience libraries (`--library-index`). The local implementation compares supplied checks and candidate trees offline.
 
 ## Scope
 
@@ -88,7 +90,7 @@ Each skill activates on demand for its stated task.
 
 ## Validation
 
-Run `node --test tests/*.test.mjs` to check the candidate skill index and metadata, both adapters' allow, review, deny, quoted-data, malformed-input, zero-width, and sensitive-value cases, the backup-first plugin updaters, plus deterministic ZIP contents, SHA256 manifests, and output-boundary handling. The plugin route verifier also exercises the isolated plugin `memory.cjs add/show` path before invoking the native-shaped `PreInvocation` command. These checks do not prove host skill discovery or application-driven event delivery.
+Run `node --test tests/*.test.mjs` to check the candidate skill index and metadata, both adapters' allow, review, deny, quoted-data, malformed-input, zero-width, and sensitive-value cases, the Harness² self-evolution analyzer (`harness-evolve.cjs`) and synthetic replay (`replay-harness-evolve.cjs`), the backup-first plugin updaters, plus deterministic ZIP contents, SHA256 manifests, and output-boundary handling. The plugin route verifier also exercises the isolated plugin `memory.cjs add/show` path before invoking the native-shaped `PreInvocation` command. These checks do not prove host skill discovery or application-driven event delivery.
 
 ## License
 

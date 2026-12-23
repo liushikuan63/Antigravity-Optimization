@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Upgrade `antigravity-learning-review` with the offline, zero-dependency Harness² recursive self-evolution analyzer (`scripts/harness-evolve.cjs`) and full-suite synthetic replay (`scripts/replay-harness-evolve.cjs`). Cover the 8-component lever cost hierarchy, editable-surface and always-on budget audits (`--audit-surface`), answer-free/secret/injection leakage tripwires without secret echoing (`--check-leakage`), parallel/sequential recursion with checkpoint drift restoration and budget ledgers (`--recursion`), deterministic SHA-1 blind selection with non-gradable neutral fallback (`--blind-select`), per-component `confounded`/`NO_ENTRY` anti-poisoning reflection (`--reflect`), and prefix-causal domain experience libraries (`--library-index`). Keep `compare-probes.cjs` and `replay-table-probe.cjs` intact and expand `tests/learning-review.test.mjs` with positive, negative, boundary, and security checks.
 - Add `--short-root` to the ZIP builder for deep Windows extraction paths. The compatibility archive shortens the outer folder to `ag-v0.6.3/` and preserves each skill's relative paths.
 - Add `antigravity-learning-review` with an offline comparison CLI, a replay using the delivery skill's measurements, and workspace-scoped counterexample and retraction handling. Reuse the memory review boundary before any authorized recording.
 

@@ -77,6 +77,8 @@ test('builder produces repeatable ZIP bytes and complete package manifests', () 
     'antigravity-learning-review/SKILL.md',
     'antigravity-learning-review/scripts/compare-probes.cjs',
     'antigravity-learning-review/scripts/replay-table-probe.cjs',
+    'antigravity-learning-review/scripts/harness-evolve.cjs',
+    'antigravity-learning-review/scripts/replay-harness-evolve.cjs',
     'antigravity-delivery-evidence/scripts/assert-no-wrap.cjs',
     'antigravity-delivery-evidence/scripts/measurement-contract.cjs',
     'antigravity-memory-security/scripts/memory-security-adapter.mjs',
@@ -139,6 +141,14 @@ test('short-root ZIP extracts at a deep Windows destination and runs the package
     input, encoding: 'utf8', windowsHide: true,
   });
   assert.equal(JSON.parse(report).selected, 'tol2');
+  const selfTestOut = execFileSync(process.execPath, [join(scripts, 'harness-evolve.cjs'), '--selftest'], {
+    encoding: 'utf8', windowsHide: true,
+  });
+  assert.match(selfTestOut, /^PASS harness-evolve\.cjs --selftest \(checks=6\)/);
+  const evoReplay = execFileSync(process.execPath, [join(scripts, 'replay-harness-evolve.cjs')], {
+    encoding: 'utf8', windowsHide: true,
+  });
+  assert.equal(JSON.parse(evoReplay).ok, true);
 });
 
 test('release mode checks verified upstream pins and clean source identity', () => {
